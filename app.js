@@ -143,8 +143,6 @@ const UI = {
 const Auth = {
   pin: '', busy: false,
   initLogin() {
-    const logo = CONFIG.LOGO_URL;
-    ['#loginLogo', '#tbLogo'].forEach(s => { const i = $(s); if (logo) i.src = logo; else i.style.display = 'none'; });
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'go'];
     $('#keypad').innerHTML = keys.map(k =>
       `<button type="button" data-k="${k}" class="key ${k === 'back' ? 'fn' : ''} ${k === 'go' ? 'go' : ''}">${k === 'back' ? '⌫' : k === 'go' ? '→' : k}</button>`).join('');
@@ -242,7 +240,7 @@ const App = {
 
 /* ---------- CAPTURE ---------- */
 const Capture = {
-  imgs: { front: null, back: null }, sel: { leadType: '', interest: [], temp: '' }, bound: false, scanId: 0,
+  imgs: { front: null, back: null }, sel: { leadType: '', interest: [], temp: '', qtemp: '' }, bound: false, scanId: 0,
   init() {
     const expos = State.boot.expos || [];
     $('#capExpo').innerHTML = expos.length
@@ -254,9 +252,14 @@ const Capture = {
     this.chips('#chipLeadType', o.LeadType || [], 'leadType', false);
     this.chips('#chipInterest', o.Interest || [], 'interest', true);
     this.chips('#chipTemp', o.Temperature || [], 'temp', false);
+    this.chips('#quickTemp', o.Temperature || [], 'qtemp', false);
     this.paintChips();
+    this.setMode(LS.get('capMode', 'scan'));
     if (this.bound) return;
     this.bound = true;
+    $('#capMode').onclick = e => { const b = e.target.closest('[data-m]'); if (b) this.setMode(b.dataset.m); };
+    $('#quickForm').onsubmit = e => { e.preventDefault(); this.saveQuick(); };
+    $('#quickReset').onclick = () => this.resetQuick();
     $('#capExpo').onchange = e => LS.set('expo', e.target.value);
     $('#inFront').onchange = e => this.pick(e, 'front');
     $('#inBack').onchange = e => this.pick(e, 'back');
@@ -278,7 +281,7 @@ const Capture = {
     };
   },
   paintChips() {
-    [['#chipLeadType', 'leadType'], ['#chipInterest', 'interest'], ['#chipTemp', 'temp']].forEach(([s, k]) =>
+    [['#chipLeadType', 'leadType'], ['#chipInterest', 'interest'], ['#chipTemp', 'temp'], ['#quickTemp', 'qtemp']].forEach(([s, k]) =>
       $$('.chip', $(s)).forEach(c => {
         const v = this.sel[k];
         c.classList.toggle('on', Array.isArray(v) ? v.includes(c.dataset.v) : v === c.dataset.v);
@@ -340,7 +343,7 @@ const Capture = {
     $('#capForm').classList.add('hidden');
     this.imgs = { front: null, back: null };
     this.setShot('front', null); this.setShot('back', null);
-    this.sel = { leadType: '', interest: [], temp: '' };
+    this.sel = { leadType: '', interest: [], temp: '', qtemp: this.sel.qtemp };
     this.paintChips();
     $('#btnScan').disabled = true;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -356,9 +359,34 @@ const Capture = {
       capturedAt: Date.now()
     };
   },
+  setMode(m) {
+    m = m === 'quick' ? 'quick' : 'scan';
+    LS.set('capMode', m);
+    $$('#capMode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    $('#quickForm').classList.toggle('hidden', m !== 'quick');
+    $('#scanCard').classList.toggle('hidden', m !== 'scan');
+    if (m === 'quick') { $('#capForm').classList.add('hidden'); setTimeout(() => $('#quickForm').elements.Mobile.focus(), 50); }
+  },
+  saveQuick() {
+    const fe = $('#quickForm').elements;
+    const p = {
+      expoId: $('#capExpo').value, quick: true,
+      fields: { Name: fe.Name.value.trim(), Mobile: fe.Mobile.value.trim() },
+      leadType: '', interest: [], temperature: this.sel.qtemp, note: '', front: null, back: null,
+      clientRef: 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      capturedAt: Date.now()
+    };
+    return this.save(false, p);
+  },
+  resetQuick() {
+    $('#quickForm').reset();
+    this.sel.qtemp = '';
+    this.paintChips();
+    $('#quickForm').elements.Mobile.focus();
+  },
   validate(p) {
     if (!p.expoId) return 'Select an expo';
-    if (!p.fields.Name) return 'Name is required';
+    if (!p.fields.Name && !p.quick) return 'Name is required';
     if (!normPhone(p.fields.Mobile)) return 'Enter a valid mobile number';
     if (p.fields.Email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.fields.Email)) return 'Email looks invalid';
     return '';
@@ -367,7 +395,8 @@ const Capture = {
     p = p || this.payload();
     const err = this.validate(p);
     if (err) return UI.toast(err, 'error');
-    $('#btnSave').disabled = true;
+    const btn = p.quick ? $('#quickSave') : $('#btnSave');
+    btn.disabled = true;
     UI.loading(true, 'Saving…');
     try {
       const r = await API.call('saveLead', Object.assign({}, p, { force }), { timeout: 60000 });
@@ -380,15 +409,15 @@ const Capture = {
         if (ok) return this.save(true, p);
         return;
       }
-      UI.toast(`Saved ✓ ${p.fields.Name} is on the WhatsApp desk`, 'success');
-      this.reset();
+      UI.toast(`Saved ✓ ${p.fields.Name || fmtPhone(normPhone(p.fields.Mobile))} is on the WhatsApp desk`, 'success');
+      p.quick ? this.resetQuick() : this.reset();
     } catch (e) {
       if (isNetErr(e)) {
-        if (Queue.add(p)) { UI.toast('No network — saved on this phone, will sync automatically', 'warn', 4500); this.reset(); }
+        if (Queue.add(p)) { UI.toast('No network — saved on this phone, will sync automatically', 'warn', 4500); p.quick ? this.resetQuick() : this.reset(); }
       } else UI.toast(e.message, 'error', 4500);
     } finally {
       UI.loading(false);
-      $('#btnSave').disabled = false;
+      btn.disabled = false;
     }
   },
   loadQueued(p) {
@@ -460,7 +489,8 @@ const Queue = {
       this.remove(p.clientRef);
       close();
       App.show('capture');
-      Capture.loadQueued(p);
+      if (p.quick) { Capture.setMode('quick'); const fe = $('#quickForm').elements; fe.Mobile.value = p.fields.Mobile || ''; fe.Name.value = p.fields.Name || ''; Capture.sel.qtemp = p.temperature || ''; Capture.paintChips(); }
+      else { Capture.setMode('scan'); Capture.loadQueued(p); }
     };
   }
 };
@@ -575,7 +605,7 @@ const Sender = {
     const sub = esc([l.designation, l.company].filter(Boolean).join(' · '));
     return `<article class="lead ${opened ? 'opened' : ''}" data-id="${esc(l.id)}">
       <div class="lead-main">
-        <div class="lead-top"><h3>${esc(l.name)}</h3><span class="timer" data-ts="${Number(l.ts)}"></span></div>
+        <div class="lead-top"><h3>${l.name ? esc(l.name) : '<span class="muted">Visitor (no name)</span>'}</h3><span class="timer" data-ts="${Number(l.ts)}"></span></div>
         <p class="lead-sub">${sub || '<span class="muted">No company</span>'}</p>
         <div class="lead-meta"><span class="phone">${esc(fmtPhone(l.mobile))}</span>${l.city ? `<span>${esc(l.city)}</span>` : ''}<span>${esc(l.expo)}</span><span>by ${esc(l.capturedBy)}</span></div>
         <div class="lead-tags">${[l.leadType, l.temperature].filter(Boolean).map(t => `<span class="pill">${esc(t)}</span>`).join('')}${l.interest ? `<span class="pill soft">${esc(l.interest)}</span>` : ''}</div>
@@ -637,7 +667,6 @@ const Sender = {
         label: 'Save', cls: 'btn-primary', onClick: () => {
           const fe = $('#editForm').elements, fields = {};
           f.forEach(([k]) => fields[k] = fe[k].value.trim());
-          if (!fields.Name) { UI.toast('Name is required', 'error'); return false; }
           if (!normPhone(fields.Mobile)) { UI.toast('Enter a valid mobile number', 'error'); return false; }
           API.call('updateLead', { leadId: l.id, fields })
             .then(() => { UI.toast('Visitor updated', 'success'); this.ver = ''; this.poll(); })
