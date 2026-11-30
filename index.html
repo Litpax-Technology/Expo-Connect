@@ -14,24 +14,34 @@
 
 <!-- LOGIN -->
 <section id="view-login" class="login">
-  <div class="login-brand">
-    <span class="wm wm-lg" aria-label="Litpax"><span>Litpa</span><svg class="x"><use href="#lx"/></svg></span>
-    <div class="cell"><div class="cell-cap"></div><div class="cell-body"><span></span><span></span><span></span><span></span><span></span></div></div>
-    <h1>Expo Connect</h1>
-    <p>Capture visiting cards and welcome every visitor on WhatsApp within seconds.</p>
-  </div>
-  <div class="login-panel">
-    <h2>Enter your PIN</h2>
-    <div class="pin-dots" id="pinDots"></div>
-    <div class="keypad" id="keypad"></div>
-    <p class="login-error" id="loginError"></p>
+  <div class="lg-aurora a1"></div><div class="lg-aurora a2"></div><div class="lg-aurora a3"></div>
+  <div class="lg-grid"></div>
+  <div class="lg-sparks" aria-hidden="true"><i style="--x:6%;--d:0s;--t:8s;--dx:30px;--c:#f5d14a"></i><i style="--x:18%;--d:2.5s;--t:9s;--dx:-20px;--c:#ec5355"></i><i style="--x:30%;--d:5s;--t:7s;--dx:40px;--c:#fff"></i><i style="--x:44%;--d:1s;--t:10s;--dx:-30px;--c:#f2794f"></i><i style="--x:57%;--d:3.5s;--t:8s;--dx:20px;--c:#f5d14a"></i><i style="--x:69%;--d:6s;--t:9s;--dx:-40px;--c:#ec5355"></i><i style="--x:81%;--d:0.5s;--t:7s;--dx:30px;--c:#fff"></i><i style="--x:92%;--d:4s;--t:10s;--dx:-20px;--c:#f5d14a"></i></div>
+  <div class="lg-cell c1" aria-hidden="true"><span class="lvl"></span></div>
+  <div class="lg-cell c2" aria-hidden="true"><span class="lvl"></span></div>
+
+  <div class="lg-in">
+    <div class="lg-brand">
+      <span class="wm lg-wm" aria-label="Litpax">Litpa<svg class="lgx"><use href="#lx"/></svg></span>
+      <span class="lg-pill">Expo Connect</span>
+    </div>
+    <div class="lg-shell">
+      <div class="lg-panel">
+        <h2>Enter your PIN</h2>
+        <p class="lg-hint">Your 4-digit staff PIN</p>
+        <div class="pin-dots" id="pinDots"></div>
+        <div class="keypad" id="keypad"></div>
+        <p class="login-error" id="loginError"></p>
+      </div>
+    </div>
+    <p class="lg-foot">Litpax Technology · Staff only</p>
   </div>
 </section>
 
 <!-- APP -->
 <div id="app" class="hidden">
   <header class="topbar">
-    <div class="tb-left"><span class="wm"><span>Litpa</span><svg class="x"><use href="#lx"/></svg></span><span class="tb-title">Expo Connect</span></div>
+    <div class="tb-left"><span class="wm"><span>Litpa</span><svg class="lxm"><use href="#lx"/></svg></span><span class="tb-title">Expo Connect</span></div>
     <nav class="tb-nav" id="tbNav"></nav>
     <div class="tb-right">
       <button class="queue-badge hidden" id="queueBadge"></button>
