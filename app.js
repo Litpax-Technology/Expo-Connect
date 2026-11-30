@@ -141,48 +141,58 @@ const UI = {
 
 /* ---------- AUTH ---------- */
 const Auth = {
-  pin: '', busy: false,
+  pin: '', busy: false, LEN: 4,
   initLogin() {
-    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'go'];
-    $('#keypad').innerHTML = keys.map(k =>
-      `<button type="button" data-k="${k}" class="key ${k === 'back' ? 'fn' : ''} ${k === 'go' ? 'go' : ''}">${k === 'back' ? '⌫' : k === 'go' ? '→' : k}</button>`).join('');
-    $('#keypad').onclick = e => { const b = e.target.closest('.key'); if (b) this.press(b.dataset.k); };
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'];
+    $('#keypad').innerHTML = keys.map(k => k === ''
+      ? '<span class="key blank"></span>'
+      : `<button type="button" data-k="${k}" class="key ${k === 'back' ? 'fn' : ''}" aria-label="${k === 'back' ? 'Delete' : k}">${k === 'back' ? '⌫' : k}</button>`).join('');
+    $('#keypad').onclick = e => {
+      const b = e.target.closest('.key[data-k]');
+      if (!b) return;
+      b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+      this.press(b.dataset.k);
+    };
     document.addEventListener('keydown', e => {
       if ($('#view-login').classList.contains('hidden')) return;
       if (/^\d$/.test(e.key)) this.press(e.key);
       else if (e.key === 'Backspace') this.press('back');
-      else if (e.key === 'Enter') this.press('go');
     });
     this.renderDots();
   },
   press(k) {
     if (this.busy) return;
     $('#loginError').textContent = '';
+    $('#pinDots').classList.remove('err');
     if (k === 'back') this.pin = this.pin.slice(0, -1);
-    else if (k === 'go') return this.submit();
-    else if (this.pin.length < 6) this.pin += k;
+    else if (this.pin.length < this.LEN) this.pin += k;
     this.renderDots();
+    if (this.pin.length === this.LEN) setTimeout(() => this.submit(), 150);
   },
   renderDots() {
-    $('#pinDots').innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${i < this.pin.length ? 'on' : ''}"></i>`).join('');
+    $('#pinDots').innerHTML = Array.from({ length: this.LEN }, (_, i) => `<i style="--k:${i}" class="${i < this.pin.length ? 'on' : ''}"></i>`).join('');
   },
   async submit() {
-    if (this.busy) return;
-    if (this.pin.length < 4) { $('#loginError').textContent = 'PIN must be 4–6 digits'; return; }
+    if (this.busy || this.pin.length !== this.LEN) return;
     this.busy = true;
     $('#keypad').classList.add('busy');
+    $('#pinDots').classList.add('busy');
     try {
       const r = await API.call('login', { pin: this.pin });
+      $('#pinDots').classList.remove('busy');
+      $('#pinDots').classList.add('ok');
       State.token = r.token; State.user = r.user;
       LS.set('session', { token: r.token, user: r.user });
+      await new Promise(res => setTimeout(res, 350));
       this.pin = ''; this.renderDots();
+      $('#pinDots').classList.remove('ok');
       await App.start();
       Queue.flush();
     } catch (e) {
       $('#loginError').textContent = isNetErr(e) ? 'No internet connection' : e.message;
-      this.pin = ''; this.renderDots();
-      $('#pinDots').classList.add('shake');
-      setTimeout(() => $('#pinDots').classList.remove('shake'), 400);
+      $('#pinDots').classList.remove('busy', 'ok');
+      $('#pinDots').classList.add('err', 'shake');
+      setTimeout(() => { $('#pinDots').classList.remove('shake'); this.pin = ''; this.renderDots(); }, 450);
     } finally {
       this.busy = false;
       $('#keypad').classList.remove('busy');
@@ -690,7 +700,7 @@ const Sender = {
 const Admin = {
   bound: false, tab: 'Leads', page: 1, cfg: null,
   HINTS: {
-    Users: 'Role must be Capture, Sender or Admin. PIN must be 4–6 digits and unique. Active: Yes / No.',
+    Users: 'Role must be Capture, Sender or Admin. PIN must be exactly 4 digits and unique. Active: Yes / No.',
     Expos: 'Only expos with Active = Yes appear in the Capture app and WhatsApp Desk.',
     Templates: 'LeadType = a Lead Type option or "Default". Placeholders: {Name} {FirstName} {Company} {Expo} {City} {Link} {Website} {Catalogue} {Phone}. Wrap text in *stars* for bold on WhatsApp. A line whose placeholder is empty is skipped automatically.',
     Options: 'Type = LeadType, Interest, Temperature or Language. Order controls the display order.',
