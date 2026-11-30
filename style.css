@@ -26,7 +26,7 @@ input,select,textarea{font:inherit;color:var(--ink)}
 .login{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh}
 .login-brand{background:radial-gradient(1200px 600px at 0 0,#e9e7ff 0,#f6f5ff 45%,#fff 100%);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:64px;gap:18px;border-right:1px solid var(--line)}
 .wm{display:inline-flex;align-items:flex-end;font-family:Outfit,Inter,sans-serif;font-weight:500;color:var(--ink);line-height:1;font-size:22px;letter-spacing:-.01em}
-.wm img{height:.78em;margin-left:-.13em;transform:translateY(.12em)}
+.wm svg.x{width:1.13em;height:.78em;margin-left:-.13em;transform:translateY(.12em);overflow:visible}
 .wm-lg{font-size:44px}
 .login-brand h1{font-size:42px;font-weight:800;letter-spacing:-.03em}
 .login-brand p{color:var(--muted);font-size:16px;max-width:380px;line-height:1.6}
