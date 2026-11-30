@@ -242,7 +242,7 @@ const App = {
 
 /* ---------- CAPTURE ---------- */
 const Capture = {
-  imgs: { front: null, back: null }, sel: { leadType: '', interest: [], temp: '' }, bound: false,
+  imgs: { front: null, back: null }, sel: { leadType: '', interest: [], temp: '' }, bound: false, scanId: 0,
   init() {
     const expos = State.boot.expos || [];
     $('#capExpo').innerHTML = expos.length
@@ -305,20 +305,29 @@ const Capture = {
   async scan() {
     if (!this.imgs.front) return;
     if (!navigator.onLine) { UI.toast('Offline — please enter details manually', 'warn'); return this.showForm(false); }
+    const id = ++this.scanId;
     UI.loading(true, 'Reading card with AI…');
+    const slow = setTimeout(() => {
+      if (id !== this.scanId) return;
+      UI.loading(false);
+      this.showForm(false);
+      UI.toast('AI is taking longer — start typing, empty fields will fill in when ready', 'warn', 5000);
+    }, 15000);
     try {
-      const r = await API.call('scan', { front: this.imgs.front, back: this.imgs.back }, { timeout: 60000 });
-      this.fill(r.fields);
+      const r = await API.call('scan', { front: this.imgs.front, back: this.imgs.back }, { timeout: 120000 });
+      if (id !== this.scanId) return;                 // card was cleared / another scan started
+      this.fill(r.fields, true);
       this.showForm(true);
       if (r.duplicate) UI.toast(`Already captured: ${r.duplicate.name} (${r.duplicate.expo})`, 'warn', 5000);
     } catch (e) {
-      UI.toast(isNetErr(e) ? 'Network issue — enter details manually' : e.message, 'error', 4500);
+      if (id !== this.scanId) return;
+      UI.toast(isNetErr(e) ? 'AI did not respond — please enter details manually' : e.message, 'error', 4500);
       this.showForm(false);
-    } finally { UI.loading(false); }
+    } finally { clearTimeout(slow); if (id === this.scanId) UI.loading(false); }
   },
-  fill(f) {
+  fill(f, onlyEmpty = false) {
     const fe = $('#capForm').elements;
-    Object.keys(f || {}).forEach(k => { if (fe[k]) fe[k].value = f[k] || ''; });
+    Object.keys(f || {}).forEach(k => { if (fe[k] && (!onlyEmpty || !fe[k].value.trim())) fe[k].value = f[k] || ''; });
   },
   showForm(ai) {
     $('#capForm').classList.remove('hidden');
@@ -326,6 +335,7 @@ const Capture = {
     setTimeout(() => $('#capForm').scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   },
   reset() {
+    this.scanId++;
     $('#capForm').reset();
     $('#capForm').classList.add('hidden');
     this.imgs = { front: null, back: null };
