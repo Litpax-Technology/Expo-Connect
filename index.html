@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#635bff">
+<title>Expo Connect · Litpax Technology</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="view-login" class="login">
+  <div class="login-brand">
+    <img class="brand-logo" id="loginLogo" alt="Litpax Technology">
+    <div class="cell"><div class="cell-cap"></div><div class="cell-body"><span></span><span></span><span></span><span></span><span></span></div></div>
+    <h1>Expo Connect</h1>
+    <p>Capture visiting cards and welcome every visitor on WhatsApp within seconds.</p>
+  </div>
+  <div class="login-panel">
+    <h2>Enter your PIN</h2>
+    <div class="pin-dots" id="pinDots"></div>
+    <div class="keypad" id="keypad"></div>
+    <p class="login-error" id="loginError"></p>
+  </div>
+</section>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="tb-left"><img class="tb-logo" id="tbLogo" alt=""><span class="tb-title">Expo Connect</span></div>
+    <nav class="tb-nav" id="tbNav"></nav>
+    <div class="tb-right">
+      <button class="queue-badge hidden" id="queueBadge"></button>
+      <span class="net-dot" id="netDot" title="Online"></span>
+      <span class="tb-user" id="tbUser"></span>
+      <button class="btn-ghost sm" id="btnLogout">Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- CAPTURE -->
+    <section id="view-capture" class="view hidden">
+      <div class="cap-wrap">
+        <div class="card expo-bar"><label for="capExpo">Expo</label><select id="capExpo"></select></div>
+
+        <div class="card">
+          <div class="shots">
+            <label class="shot" id="shotFront">
+              <input type="file" accept="image/*" capture="environment" id="inFront" hidden>
+              <div class="shot-empty"><span class="shot-ic">＋</span><b>Card Front</b><small>Required</small></div>
+              <img alt="">
+            </label>
+            <label class="shot" id="shotBack">
+              <input type="file" accept="image/*" capture="environment" id="inBack" hidden>
+              <div class="shot-empty"><span class="shot-ic">＋</span><b>Card Back</b><small>Optional</small></div>
+              <img alt="">
+            </label>
+          </div>
+          <button class="btn-primary block" id="btnScan" disabled>Scan Card</button>
+          <button class="btn-link" id="btnManual" type="button">Enter details manually</button>
+        </div>
+
+        <form class="card hidden" id="capForm" novalidate>
+          <div class="form-head"><h3>Visitor Details</h3><span class="ai-tag hidden" id="aiTag">Auto-filled by AI · please verify</span></div>
+          <div class="grid2">
+            <div class="fld"><label>Full Name *</label><input name="Name" autocomplete="off"></div>
+            <div class="fld"><label>Mobile (WhatsApp) *</label><input name="Mobile" inputmode="tel" autocomplete="off"></div>
+            <div class="fld"><label>Company</label><input name="Company" autocomplete="off"></div>
+            <div class="fld"><label>Designation</label><input name="Designation" autocomplete="off"></div>
+            <div class="fld"><label>Other Phones</label><input name="AltPhone" inputmode="tel" autocomplete="off"></div>
+            <div class="fld"><label>Email</label><input name="Email" type="email" autocomplete="off"></div>
+            <div class="fld"><label>Website</label><input name="Website" autocomplete="off"></div>
+            <div class="fld"><label>City</label><input name="City" autocomplete="off"></div>
+            <div class="fld full"><label>Address</label><textarea name="Address" rows="2"></textarea></div>
+          </div>
+          <div class="fld mt"><label>Lead Type</label><div class="chips" id="chipLeadType"></div></div>
+          <div class="fld"><label>Interested In</label><div class="chips" id="chipInterest"></div></div>
+          <div class="fld"><label>Lead Temperature</label><div class="chips" id="chipTemp"></div></div>
+          <div class="fld"><label>Note</label><textarea name="Note" rows="2" placeholder="What did they ask about?"></textarea></div>
+          <div class="form-actions">
+            <button type="button" class="btn-ghost" id="btnReset">Clear</button>
+            <button type="submit" class="btn-primary" id="btnSave">Save &amp; Send to WhatsApp Desk</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- WHATSAPP DESK -->
+    <section id="view-sender" class="view hidden">
+      <div class="alert-banner" id="alertBanner">
+        <span>Turn on sound and desktop alerts so no visitor is missed.</span>
+        <button class="btn-primary sm" id="btnAlerts">Enable Alerts</button>
+      </div>
+      <div class="snd-head">
+        <div class="stats">
+          <div class="stat"><small>Pending</small><b id="stPending">0</b></div>
+          <div class="stat"><small>Sent</small><b id="stSent">0</b></div>
+          <div class="stat"><small>Avg. Response</small><b id="stAvg">–</b></div>
+        </div>
+        <div class="snd-filters">
+          <select id="sndExpo"></select>
+          <div class="seg" id="sndLang"></div>
+        </div>
+      </div>
+      <div class="snd-list" id="sndList"></div>
+      <h4 class="sec-title">Recently Sent</h4>
+      <div class="card table-wrap"><table class="tbl" id="sndRecent"></table></div>
+    </section>
+
+    <!-- ADMIN -->
+    <section id="view-admin" class="view hidden">
+      <div class="tabs" id="admTabs"></div>
+      <div id="admLeads">
+        <div class="filters">
+          <select id="fExpo"><option value="">All expos</option></select>
+          <select id="fStatus"><option value="">All statuses</option><option>Pending</option><option>Sent</option><option>Invalid</option></select>
+          <input id="fSearch" placeholder="Search name, company, mobile, email…">
+          <button class="btn-ghost" id="btnFilter">Apply</button>
+        </div>
+        <div class="card table-wrap"><table class="tbl" id="admLeadTable"></table></div>
+        <div class="pager" id="admPager"></div>
+      </div>
+      <div id="admConfig" class="hidden">
+        <p class="hint" id="cfgHint"></p>
+        <div class="card table-wrap"><table class="tbl cfg" id="cfgTable"></table></div>
+        <div class="form-actions">
+          <button class="btn-ghost" id="btnAddRow">+ Add Row</button>
+          <button class="btn-primary" id="btnSaveCfg">Save Changes</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="modalTitle"></h3><button class="x" id="modalClose" aria-label="Close">×</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+<div class="loader hidden" id="loader"><div class="spin"></div><p id="loaderText">Please wait…</p></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
