@@ -2,60 +2,99 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Welcome · Litpax Technology</title>
 <meta name="description" content="Thank you for visiting Litpax Technology. Advanced lithium battery solutions.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Welcome to Litpax Technology">
 <meta property="og:description" content="Thank you for visiting our booth. Explore our lithium battery solutions.">
-<!-- MUST be a full https URL of your 1200×630 banner -->
-<meta property="og:image" content="https://YOUR-USERNAME.github.io/YOUR-REPO/welcome/og-banner.jpg">
+<meta property="og:image" content="https://litpax-technology.github.io/Expo-Connect/welcome/og-banner.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta name="theme-color" content="#635bff">
+<meta name="theme-color" content="#0e1117">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<div class="bg"><span></span><span></span><span></span></div>
+<body class="is-loading">
+
+<header class="hero">
+  <svg class="waves" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
+    <path class="w w1" d="M-60 320 C 200 210, 420 400, 660 270 S 1050 170, 1260 250"/>
+    <path class="w w2" d="M-60 360 C 240 280, 460 420, 700 320 S 1060 230, 1260 310"/>
+    <path class="w w3" d="M-60 120 C 300 30, 520 210, 820 110 S 1110 50, 1260 120"/>
+  </svg>
+  <div class="glow g1"></div>
+  <div class="glow g2"></div>
+
+  <div class="hero-in">
+    <div class="wm wm-light" aria-label="Litpax"><span>Litpa</span><img src="../assets/litpax-x.png" alt=""></div>
+    <p class="chip"><i class="dot"></i><span id="expoLine">Lithium Battery Solutions</span></p>
+    <h1 id="hTitle">Welcome<span class="shimmer"></span></h1>
+    <p class="sub" id="thanks">Thank you for visiting our booth.</p>
+    <a class="scroll-cue" href="#card" aria-label="Scroll down"><span></span></a>
+  </div>
+</header>
 
 <main class="wrap">
-  <div class="skeleton" id="loading"><div class="spin"></div></div>
-
-  <section id="content" class="hidden">
-    <header class="hero">
-      <img class="logo" id="logo" alt="Litpax Technology">
-      <p class="eyebrow" id="expoLine"></p>
-      <h1 id="hTitle"></h1>
-      <p class="lead" id="thanks"></p>
-    </header>
-
-    <div class="vcard">
-      <div class="vc-top">
-        <div><h2 id="cName"></h2><p id="cTag"></p></div>
-        <div class="cell-mini"><i></i><i></i><i></i><i></i></div>
-      </div>
-      <ul class="vc-list" id="cList"></ul>
-      <div class="vc-actions">
-        <button class="btn primary" id="btnSave" type="button">Save Contact</button>
-        <a class="btn" id="btnCall">Call Us</a>
-      </div>
+  <!-- Digital business card -->
+  <section class="vcard reveal" id="card">
+    <div class="vc-stripe"></div>
+    <div class="vc-head">
+      <div class="wm wm-dark" aria-label="Litpax"><span>Litpa</span><img src="../assets/litpax-x.png" alt=""></div>
+      <span class="cell" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
     </div>
-
-    <section class="products" id="prodWrap">
-      <h3>What we build</h3>
-      <div class="prod-grid" id="prods"></div>
-    </section>
-
-    <div class="cta-row">
-      <a class="btn primary big" id="btnCatalogue" target="_blank" rel="noopener">Download Product Catalogue</a>
-      <a class="btn big" id="btnWeb" target="_blank" rel="noopener">Visit Website</a>
-      <a class="btn big" id="btnWa" target="_blank" rel="noopener">Chat with us on WhatsApp</a>
+    <p class="vc-name" id="cName">Litpax Technology</p>
+    <p class="vc-tag" id="cTag"></p>
+    <ul class="vc-list" id="cList">
+      <li class="sk"></li><li class="sk"></li><li class="sk"></li>
+    </ul>
+    <div class="vc-actions">
+      <button class="btn ink" id="btnSave" type="button">
+        <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+        Save Contact
+      </button>
+      <a class="btn ghost" id="btnCall">
+        <svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+        Call Us
+      </a>
     </div>
-
-    <footer class="foot">© <span id="yr"></span> <span id="cFoot"></span></footer>
   </section>
+
+  <!-- Products -->
+  <section class="block reveal" id="prodWrap">
+    <p class="kicker">What we build</p>
+    <h2>Our product range</h2>
+    <div class="prod-grid" id="prods"></div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta reveal" id="ctaWrap">
+    <div class="cta-in">
+      <p class="kicker light">Stay connected</p>
+      <h2>Take Litpax with you</h2>
+      <div class="cta-btns">
+        <a class="btn brand big" id="btnCatalogue" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Download Product Catalogue
+        </a>
+        <a class="btn glass big" id="btnWa" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>
+          Chat with us on WhatsApp
+        </a>
+        <a class="btn glass big" id="btnWeb" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+          Visit Website
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wm wm-dark sm" aria-label="Litpax"><span>Litpa</span><img src="../assets/litpax-x.png" alt=""></div>
+    <p>© <span id="yr"></span> <span id="cFoot">Litpax Technology</span></p>
+  </footer>
 </main>
 
 <script src="../config.js"></script>
