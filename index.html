@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#635bff">
 <title>Expo Connect · Litpax Technology</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
 <!-- LOGIN -->
 <section id="view-login" class="login">
   <div class="login-brand">
-    <img class="brand-logo" id="loginLogo" alt="Litpax Technology">
+    <span class="wm wm-lg" aria-label="Litpax"><span>Litpa</span><img src="assets/litpax-x.png" alt=""></span>
     <div class="cell"><div class="cell-cap"></div><div class="cell-body"><span></span><span></span><span></span><span></span><span></span></div></div>
     <h1>Expo Connect</h1>
     <p>Capture visiting cards and welcome every visitor on WhatsApp within seconds.</p>
@@ -30,7 +30,7 @@
 <!-- APP -->
 <div id="app" class="hidden">
   <header class="topbar">
-    <div class="tb-left"><img class="tb-logo" id="tbLogo" alt=""><span class="tb-title">Expo Connect</span></div>
+    <div class="tb-left"><span class="wm"><span>Litpa</span><img src="assets/litpax-x.png" alt=""></span><span class="tb-title">Expo Connect</span></div>
     <nav class="tb-nav" id="tbNav"></nav>
     <div class="tb-right">
       <button class="queue-badge hidden" id="queueBadge"></button>
@@ -46,7 +46,23 @@
       <div class="cap-wrap">
         <div class="card expo-bar"><label for="capExpo">Expo</label><select id="capExpo"></select></div>
 
-        <div class="card">
+        <div class="mode-seg" id="capMode">
+          <button type="button" data-m="scan">Scan Card</button>
+          <button type="button" data-m="quick">Quick Add</button>
+        </div>
+
+        <form class="card hidden" id="quickForm" novalidate>
+          <div class="form-head"><h3>Quick Add</h3><span class="ai-tag">No card? Just the number</span></div>
+          <div class="fld"><label>WhatsApp Number *</label><input name="Mobile" inputmode="tel" autocomplete="off" placeholder="98765 43210"></div>
+          <div class="fld"><label>Name <span class="muted">(optional)</span></label><input name="Name" autocomplete="off"></div>
+          <div class="fld"><label>Lead Temperature</label><div class="chips" id="quickTemp"></div></div>
+          <div class="form-actions">
+            <button type="button" class="btn-ghost" id="quickReset">Clear</button>
+            <button type="submit" class="btn-primary" id="quickSave">Save &amp; Send to WhatsApp Desk</button>
+          </div>
+        </form>
+
+        <div class="card" id="scanCard">
           <div class="shots">
             <label class="shot" id="shotFront">
               <input type="file" accept="image/*" capture="environment" id="inFront" hidden>
