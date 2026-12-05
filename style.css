@@ -115,6 +115,7 @@ main{padding:8px 24px 60px 8px;max-width:1360px}
 .center-spin{margin:60px auto}
 .dash-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
 .span2{grid-column:span 2}.span3{grid-column:1/-1}
+.dash-grid>*,.ov-grid>*,.kpis>*{min-width:0}
 .ov-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .ov-grid .span2{grid-column:1/-1}
 
@@ -499,7 +500,7 @@ button.kpi:disabled{cursor:default;opacity:1}
   .bottomnav .bn-add{flex:0 0 auto;width:54px;height:54px;border-radius:18px;background:var(--accent);color:#fff;justify-content:center;margin-top:-22px;box-shadow:0 10px 22px rgba(99,91,255,.4)}
   .bottomnav .bn-add .ic{width:26px;height:26px;stroke-width:2.4}
   .bottomnav .nav-badge{position:absolute;top:0;right:calc(50% - 22px);margin:0;padding:0 5px;font-size:10px}
-  .dash-grid,.ov-grid{grid-template-columns:1fr}
+ .dash-grid,.ov-grid{grid-template-columns:minmax(0,1fr)}
   .span2{grid-column:auto}
   .lh-meta{grid-template-columns:1fr 1fr}
   .grid4{grid-template-columns:1fr 1fr}
@@ -562,3 +563,8 @@ button.kpi:disabled{cursor:default;opacity:1}
 .tbl.cfg input.emp-id{min-width:90px;width:100px}
 .tbl.cfg select{border:1px solid var(--line);border-radius:8px;padding:7px 8px;background:#fff;min-width:96px}
 .tbl.cfg td.emp-info{min-width:140px;color:var(--muted);padding-top:14px}
+
+/* Mobile "More" sheet — user card */
+.more-user{display:flex;align-items:center;gap:12px;padding:4px 6px 14px;border-bottom:1px solid var(--line)}
+.more-user div{display:flex;flex-direction:column}
+.more-user small{color:var(--muted);font-size:12px}
