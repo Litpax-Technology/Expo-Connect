@@ -372,12 +372,13 @@ const App = {
     const hasAdd = this.allowed.includes('add');
     const items = main.map(([k, l, ic]) => `<a href="#/${k}" data-v="${k}">${icon(ic)}<span>${l.replace('Quotes & Orders', 'Deals').replace('Administration', 'Admin').replace('WhatsApp Desk', 'Desk')}</span></a>`);
     if (hasAdd) items.splice(Math.min(2, items.length), 0, `<a href="#/add" data-v="add" class="bn-add" aria-label="Add Lead">${icon('add')}</a>`);
-    if (more.length) items.push(`<button type="button" id="bnMore">${icon('more')}<span>More</span></button>`);
+        items.push(`<button type="button" id="bnMore">${icon('more')}<span>More</span></button>`);
     $('#bottomNav').innerHTML = items.join('');
     $('#bottomNav').classList.toggle('hidden', items.length < 2);
     const bm = $('#bnMore');
     if (bm) bm.onclick = () => {
-      const close = UI.modal({ title: 'More', html: `<div class="more-list">${more.map(([k, l, ic]) => `<a href="#/${k}" data-v="${k}">${icon(ic)}<span>${l}</span></a>`).join('')}<button type="button" class="logout-row" id="mLogout">Log out</button></div>` });
+            const close = UI.modal({ title: 'More', html: `<div class="more-user"><span class="avatar">${esc(initials(u.name))}</span><div><b>${esc(u.name)}</b><small>${esc(ROLE_LABEL[role] || role)}</small></div></div>
+        <div class="more-list">${more.map(([k, l, ic]) => `<a href="#/${k}" data-v="${k}">${icon(ic)}<span>${l}</span></a>`).join('')}<button type="button" class="logout-row" id="mLogout">Log out</button></div>` });
       $('#modalBody').onclick = e => { if (e.target.closest('a')) close(); if (e.target.closest('#mLogout')) { close(); Auth.logout(); } };
     };
     if (this.allowed.includes('add')) Capture.init();
