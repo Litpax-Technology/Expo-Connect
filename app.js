@@ -2026,7 +2026,7 @@ const Admin = {
   tab: 'Users', page: 1,
   TABS: ['Users', 'Expos', 'Products', 'Options', 'Statuses', 'ScoreRules', 'Templates', 'Settings', 'Import', 'Audit Log'],
   HINTS: {
-    Users: 'Role: Admin (Super Admin), Manager (Expo Manager), Sales (Sales Employee), Collector (Lead Collector) or Desk (WhatsApp Desk). PIN: exactly 4 digits, unique. Active: Yes / No. AutoAssign = Yes puts the person in round-robin when AUTO_ASSIGN = roundrobin. Email is used for the daily follow-up digest.',
+        Users: 'Pick the employee by EmpID — name, phone, email and active status come from the Common Employees sheet. Give each person a CRM role and a unique 4-digit PIN. Phone / Email here are only needed if they are blank in the Employees sheet (Email is used for the daily follow-up digest). AutoAssign = Yes puts the person in round-robin when AUTO_ASSIGN = roundrobin. An employee marked inactive in the Employees sheet cannot log in.',
     Expos: 'Active = Yes shows the expo in Add Lead and the WhatsApp Desk. ManagerID = a UserID. Team = UserIDs separated by commas. Status: Planned, Active, Completed or Archived. LeadTarget and Budget are numbers. RealizedGP is optional (from finance).',
     Products: 'Litpax product catalogue. Category should match an "Interest" option. Price is used to pre-fill quotations. Active = Yes / No.',
     Options: 'Dropdown lists. Types: LeadType (customer type), Interest (product category), Temperature, Language, Source, Industry, Designation, ContactMethod, ReqType, Timeline, FollowUpType, Outcome, LostReason, ExpenseCategory, PaymentStatus, Unit. Order controls the display order.',
@@ -2043,17 +2043,46 @@ const Admin = {
     this.loadCfg(this.tab);
   },
   async loadCfg(name) {
-    const r = await run(() => API.call('getConfig', { name }), 'Loading…');
+    const r = await run(() => Promise.all([API.call('getConfig', { name }), name === 'Users' ? API.call('employees', { fresh: true }) : null]), 'Loading…');
     if (!r) return;
-    this.cfg = { name, headers: r.headers, rows: r.rows };
+    this.emp = r[1] ? r[1].employees : null;
+    this.cfg = { name, headers: r[0].headers, rows: r[0].rows };
     $('#admBody').innerHTML = `<p class="hint">${esc(this.HINTS[name] || '')}</p><div class="card table-wrap"><table class="tbl cfg" id="cfgTable"></table></div>
       <div class="form-actions"><button class="btn-ghost" id="btnAddRow">＋ Add Row</button><button class="btn-primary" id="btnSaveCfg">Save Changes</button></div>`;
     this.renderCfg();
     $('#btnAddRow').onclick = () => { this.collect(); this.cfg.rows.push(this.cfg.headers.map(() => '')); this.renderCfg(); const f = $('#cfgTable tbody tr:last-child [data-c="0"]'); if (f) f.focus(); };
     $('#btnSaveCfg').onclick = () => this.saveCfg();
-    $('#cfgTable').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; this.collect(); this.cfg.rows.splice(Number(b.dataset.del), 1); this.renderCfg(); };
+$('#cfgTable').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; this.collect(); this.cfg.rows.splice(Number(b.dataset.del), 1); this.renderCfg(); };
+    if (name === 'Users') $('#cfgTable').oninput = e => {
+      if (e.target.dataset.c !== '0') return;
+      const emp = (this.emp || []).find(x => x.id === e.target.value.trim()), tr = e.target.closest('tr');
+      $('[data-c="1"]', tr).value = emp ? emp.name : '';
+      $('.emp-info', tr).innerHTML = emp ? this.empInfo(emp) : (e.target.value.trim() ? '<span class="od-text">Not in Employees sheet</span>' : '');
+    };
   },
+  empInfo(e) { return `${esc(e.dept || '—')}${e.desig ? ' · ' + esc(e.desig) : ''}${e.active ? '' : ' · <span class="od-text">inactive</span>'}`; },
+  renderUsers() {
+    const { headers, rows } = this.cfg, E = this.emp || [];
+    const yn = (j, v) => `<select data-c="${j}">${['Yes', 'No'].map(o => `<option ${String(v || (j === 4 ? 'Yes' : 'No')).toLowerCase() === o.toLowerCase() ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+    const roles = ['Admin', 'Manager', 'Sales', 'Collector', 'Desk'];
+    const cell = (h, v, j) => ({
+      UserID: `<input data-c="0" value="${esc(v)}" list="dlEmp" placeholder="EmpID" class="emp-id">`,
+      Name: `<input data-c="1" value="${esc(v)}" readonly tabindex="-1" class="ro">`,
+      PIN: `<input data-c="2" value="${esc(v)}" inputmode="numeric" maxlength="4" class="pin-in">`,
+      Role: `<select data-c="3"><option value="">Role…</option>${roles.map(o => `<option value="${o}" ${String(v) === o || (ROLE_LABEL[o] === v) || ({ Capture: 'Collector', Sender: 'Desk' }[v] === o) ? 'selected' : ''}>${esc(ROLE_LABEL[o])}</option>`).join('')}</select>`,
+      Active: yn(4, v), AutoAssign: yn(7, v),
+      Phone: `<input data-c="5" value="${esc(v)}" placeholder="from Employees sheet">`,
+      Email: `<input data-c="6" value="${esc(v)}" placeholder="from Employees sheet">`
+    }[h]);
+    $('#cfgTable').innerHTML = `<datalist id="dlEmp">${E.map(e => `<option value="${esc(e.id)}">${esc(e.name)}${e.dept ? ' · ' + esc(e.dept) : ''}${e.active ? '' : ' (inactive)'}</option>`).join('')}</datalist>
+      <thead><tr><th>EmpID</th><th>Name</th><th>Department</th><th>PIN</th><th>CRM Role</th><th>Active</th><th>Phone</th><th>Email</th><th>AutoAssign</th><th></th></tr></thead>
+      <tbody>${rows.map((r, i) => { const e = E.find(x => x.id === String(r[0]).trim()); return `<tr>${['UserID', 'Name'].map(h => `<td>${cell(h, r[headers.indexOf(h)])}</td>`).join('')}
+        <td class="emp-info small">${e ? this.empInfo(e) : (r[0] ? '<span class="od-text">Not in Employees sheet</span>' : '')}</td>
+        ${['PIN', 'Role', 'Active', 'Phone', 'Email', 'AutoAssign'].map(h => `<td>${cell(h, r[headers.indexOf(h)])}</td>`).join('')}
+        <td><button class="x-del" data-del="${i}" title="Remove from CRM">×</button></td></tr>`; }).join('')}</tbody>`;
+    if (!this.emp) $('#cfgTable').insertAdjacentHTML('beforebegin', '<div class="banner warn">Common Employees sheet could not be read — check EMP_SHEET_ID in Settings and that the script owner can open that sheet.</div>');
   renderCfg() {
+    if (this.cfg.name === 'Users') return this.renderUsers();
     const { headers, rows, name } = this.cfg;
     const cell = (h, v, j) => (name === 'Templates' && h === 'Message') ? `<textarea data-c="${j}" rows="8">${esc(v)}</textarea>` : `<input data-c="${j}" value="${esc(v)}">`;
     $('#cfgTable').innerHTML = `<thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r, i) => `<tr>${headers.map((h, j) => `<td>${cell(h, r[j], j)}</td>`).join('')}<td><button class="x-del" data-del="${i}" title="Delete row">×</button></td></tr>`).join('')}</tbody>`;
