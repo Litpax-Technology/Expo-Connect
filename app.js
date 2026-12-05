@@ -2081,6 +2081,7 @@ $('#cfgTable').onclick = e => { const b = e.target.closest('[data-del]'); if (!b
         ${['PIN', 'Role', 'Active', 'Phone', 'Email', 'AutoAssign'].map(h => `<td>${cell(h, r[headers.indexOf(h)])}</td>`).join('')}
         <td><button class="x-del" data-del="${i}" title="Remove from CRM">×</button></td></tr>`; }).join('')}</tbody>`;
     if (!this.emp) $('#cfgTable').insertAdjacentHTML('beforebegin', '<div class="banner warn">Common Employees sheet could not be read — check EMP_SHEET_ID in Settings and that the script owner can open that sheet.</div>');
+  },
   renderCfg() {
     if (this.cfg.name === 'Users') return this.renderUsers();
     const { headers, rows, name } = this.cfg;
