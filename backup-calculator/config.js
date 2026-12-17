@@ -6,31 +6,32 @@ const CALC = {
   MAX_HOURS: 24,        // show "24+ hrs" above this
   WA_NUMBER: '',        // fallback only — WhatsApp number normally comes from Expo CRM Settings → COMPANY_WHATSAPP
 
-  // Default appliance list — watts are typical values, change freely
+  // Appliance list — watts are typical values, change freely. icon = icon name from ICONS in app.js
+  GROUPS: ['Lights & Fans', 'TV & Work', 'Kitchen & Home', 'Heavy Load'],
   APPLIANCES: [
-    { name: 'LED Bulb',               w: 9,    icon: '💡' },
-    { name: 'LED Tube Light',         w: 20,   icon: '💡' },
-    { name: 'Ceiling Fan',            w: 75,   icon: '🌀' },
-    { name: 'BLDC Fan',               w: 30,   icon: '🌀' },
-    { name: 'Table / Pedestal Fan',   w: 55,   icon: '🌀' },
-    { name: 'Exhaust Fan',            w: 40,   icon: '🌀' },
-    { name: 'Air Cooler',             w: 200,  icon: '❄️' },
-    { name: 'LED TV 32"',             w: 60,   icon: '📺' },
-    { name: 'LED TV 43" & above',     w: 100,  icon: '📺' },
-    { name: 'Set-top Box',            w: 15,   icon: '📡' },
-    { name: 'WiFi Router',            w: 10,   icon: '📶' },
-    { name: 'Mobile Charger',         w: 10,   icon: '📱' },
-    { name: 'Laptop',                 w: 65,   icon: '💻' },
-    { name: 'Desktop PC + Monitor',   w: 200,  icon: '🖥️' },
-    { name: 'CCTV (4 cam + DVR)',     w: 40,   icon: '📹' },
-    { name: 'Fridge (Single Door)',   w: 150,  icon: '🧊' },
-    { name: 'Fridge (Double Door)',   w: 250,  icon: '🧊' },
-    { name: 'Washing Machine',        w: 500,  icon: '🧺' },
-    { name: 'Water Pump 0.5 HP',      w: 375,  icon: '🚰' },
-    { name: 'Water Pump 1 HP',        w: 750,  icon: '🚰' },
-    { name: 'Mixer Grinder',          w: 500,  icon: '🥤' },
-    { name: 'Iron',                   w: 1000, icon: '👔' },
-    { name: 'Microwave',              w: 1200, icon: '🍲' },
-    { name: 'AC 1.5 Ton (Inverter)',  w: 1500, icon: '❄️' }
+    { name: 'LED Bulb',              w: 9,    icon: 'lightbulb',       group: 'Lights & Fans' },
+    { name: 'LED Tube Light',        w: 20,   icon: 'lamp-ceiling',    group: 'Lights & Fans' },
+    { name: 'Ceiling Fan',           w: 75,   icon: 'fan',             group: 'Lights & Fans' },
+    { name: 'BLDC Fan',              w: 30,   icon: 'fan',             group: 'Lights & Fans' },
+    { name: 'Table / Pedestal Fan',  w: 55,   icon: 'fan',             group: 'Lights & Fans' },
+    { name: 'Exhaust Fan',           w: 40,   icon: 'air-vent',        group: 'Lights & Fans' },
+    { name: 'Air Cooler',            w: 200,  icon: 'wind',            group: 'Lights & Fans' },
+    { name: 'LED TV 32"',            w: 60,   icon: 'tv',              group: 'TV & Work' },
+    { name: 'LED TV 43"+',           w: 100,  icon: 'tv',              group: 'TV & Work' },
+    { name: 'Set-top Box',           w: 15,   icon: 'radio-receiver',  group: 'TV & Work' },
+    { name: 'WiFi Router',           w: 10,   icon: 'router',          group: 'TV & Work' },
+    { name: 'Mobile Charger',        w: 10,   icon: 'smartphone',      group: 'TV & Work' },
+    { name: 'Laptop',                w: 65,   icon: 'laptop',          group: 'TV & Work' },
+    { name: 'Desktop PC',            w: 200,  icon: 'monitor',         group: 'TV & Work' },
+    { name: 'CCTV (4 cam + DVR)',    w: 40,   icon: 'cctv',            group: 'TV & Work' },
+    { name: 'Fridge (Single Door)',  w: 150,  icon: 'refrigerator',    group: 'Kitchen & Home' },
+    { name: 'Fridge (Double Door)',  w: 250,  icon: 'refrigerator',    group: 'Kitchen & Home' },
+    { name: 'Mixer Grinder',         w: 500,  icon: 'blender',         group: 'Kitchen & Home' },
+    { name: 'Washing Machine',       w: 500,  icon: 'washing-machine', group: 'Kitchen & Home' },
+    { name: 'Water Pump 0.5 HP',     w: 375,  icon: 'droplets',        group: 'Heavy Load' },
+    { name: 'Water Pump 1 HP',       w: 750,  icon: 'droplets',        group: 'Heavy Load' },
+    { name: 'Iron',                  w: 1000, icon: 'shirt',           group: 'Heavy Load' },
+    { name: 'Microwave',             w: 1200, icon: 'microwave',       group: 'Heavy Load' },
+    { name: 'AC 1.5 Ton (Inverter)', w: 1500, icon: 'snowflake',       group: 'Heavy Load' }
   ]
 };
