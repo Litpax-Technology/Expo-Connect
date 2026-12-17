@@ -1,5 +1,5 @@
 const CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbw96ynDA_SNBn8RWxwvPx1YteRkgrDuOqX4ycT0QmA3t9hLIwg487bPxg56r8XcLmi3nA/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbwA-veDXa-FMfdu5gBW9mLLhA79jqqa-Fg3jaNotAO0SjR1rkBknXEZcLi5BJP-IHZ7Jw/exec',
   APP_NAME: 'Expo CRM',
   LOGO_URL: 'assets/litpax-logo.png',   // relative to repo root, or a full https URL
   IMAGE_MAX_PX: 1000,                   // card photo is resized before upload
