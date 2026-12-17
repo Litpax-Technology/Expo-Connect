@@ -3,79 +3,108 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#635bff">
+<meta name="theme-color" content="#ffffff">
 <title>Backup Calculator · Litpax Technology</title>
+<meta name="description" content="Find out how many hours of power backup your home gets on a Litpax lithium inverter battery.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lx" viewBox="0 0 566 391"><path fill="#EC5355" d="M79.5 389.5C52.5 384.5 25.3 367.9 3.7 343.2C-0.0 338.9 -0.5 336.1 2.8 338.0C10.3 342.2 30.8 345.5 43.9 344.7C82.8 342.3 116.2 319.3 175.5 253.9C197.7 229.5 230.3 193.0 231.8 191.0C233.0 189.3 231.5 187.3 216.8 170.8C121.0 63.3 64.5 33.2 9.7 60.6C0.6 65.1 0.1 64.9 5.2 58.8C34.8 22.9 78.1 0.5 112.0 3.4C150.9 6.9 181.2 29.2 259.3 111.9L281.4 135.2L287.4 128.9C290.8 125.4 299.8 115.5 307.5 107.0C340.1 70.9 376.3 35.9 395.0 22.6C438.3 -8.3 480.9 -6.7 527.4 27.8C541.4 38.2 564.0 60.7 564.0 64.3C564.0 64.7 560.1 63.0 555.2 60.6C515.4 40.7 479.7 48.7 431.5 88.6C415.2 102.0 375.7 141.6 349.4 170.5C338.5 182.6 325.4 197.0 320.5 202.5C315.5 208.0 302.2 223.1 290.9 236.0C252.9 279.4 245.8 287.4 228.0 307.0C166.5 374.7 124.8 397.8 79.5 389.5Z"/><path fill="#F5D14A" d="M448.2 387.0C413.9 380.8 388.6 360.2 319.5 282.1C303.6 264.2 302.8 263.2 303.6 261.8C304.0 261.2 313.7 250.1 325.1 237.3C336.5 224.5 347.3 212.3 349.0 210.2L352.1 206.5L359.3 214.5C404.3 264.4 441.8 301.1 463.5 316.5C497.4 340.6 527.8 341.9 558.9 320.4C565.5 315.9 566.1 316.5 561.9 323.2C536.5 363.6 483.5 393.3 448.2 387.0Z"/></symbol></svg>
 
-<main class="wrap">
-  <header class="brand">
+<header class="top">
+  <div class="top-in">
     <span class="wm">Litpa<svg><use href="#lx"/></svg></span>
     <span class="expo hidden" id="expoTag"></span>
-  </header>
+  </div>
+</header>
 
-  <!-- Step 1: load -->
-  <section class="card" id="loadCard">
-    <h1>How much backup will you get?</h1>
-    <p class="sub">Select what you want to run during a power cut. We'll show the backup time for each Litpax inverter battery.</p>
+<main class="page">
+  <!-- ===== Calculator ===== -->
+  <div id="calcView">
+    <section class="hero">
+      <span class="eyebrow"><i data-ic="zap"></i> Lithium Inverter Batteries</span>
+      <h1>Know your <span class="grad">battery backup</span></h1>
+      <p>Pick what you run during a power cut — see how many hours each Litpax battery keeps your home running.</p>
+      <ol class="steps">
+        <li><b>1</b> Select appliances</li>
+        <li><b>2</b> See backup</li>
+        <li><b>3</b> Get a quote</li>
+      </ol>
+    </section>
 
-    <div class="mode" role="tablist">
-      <button type="button" class="on" data-mode="list">Select appliances</button>
-      <button type="button" data-mode="direct">Enter total watts</button>
-    </div>
-
-    <div id="listMode">
-      <div class="apps" id="apps"></div>
-      <div class="custom">
-        <label>Something else?</label>
-        <div class="row3">
-          <input id="cName" placeholder="Appliance name">
-          <input id="cW" inputmode="numeric" placeholder="Watts">
-          <button type="button" class="btn sm" id="cAdd">Add</button>
+    <div class="grid">
+      <section class="panel" id="loadPanel">
+        <div class="panel-head">
+          <h2>What will you run?</h2>
+          <div class="seg" role="tablist">
+            <button type="button" class="on" data-mode="list">Appliances</button>
+            <button type="button" data-mode="direct">Total watts</button>
+          </div>
         </div>
-      </div>
-    </div>
 
-    <div id="directMode" class="hidden">
-      <div class="fld"><label for="dW">Total load (watts)</label><input id="dW" inputmode="numeric" placeholder="e.g. 500"></div>
-    </div>
-  </section>
+        <div id="listMode">
+          <div id="groups"></div>
+          <div class="custom">
+            <span class="glabel">Something else?</span>
+            <div class="row3">
+              <input id="cName" placeholder="Appliance name" maxlength="40">
+              <input id="cW" inputmode="numeric" placeholder="Watts" maxlength="5">
+              <button type="button" class="btn sm" id="cAdd">Add</button>
+            </div>
+          </div>
+        </div>
 
-  <!-- Step 2: results -->
-  <section class="card hidden" id="resCard">
-    <div class="resHead">
-      <div><span class="k">Your load</span><b id="loadVal">0 W</b></div>
-      <button type="button" class="link" id="btnReset">Reset</button>
-    </div>
-    <p class="warn hidden" id="heavy">This is a heavy load. A bigger battery may be needed — talk to our expert for the right setup.</p>
-    <div class="models" id="models"><p class="muted">Loading batteries…</p></div>
-    <p class="note" id="calcNote"></p>
-    <button type="button" class="btn" id="btnQuote" disabled>Select a battery to get a quote</button>
-  </section>
+        <div id="directMode" class="hidden">
+          <label class="fld"><span>Total load in watts</span>
+            <div class="watt-in"><input id="dW" inputmode="numeric" placeholder="e.g. 500" maxlength="5"><em>W</em></div>
+          </label>
+          <p class="hint">Not sure? Switch to <a href="#" id="toList">Appliances</a> and we'll add it up for you.</p>
+        </div>
+      </section>
 
-  <!-- Step 3: quote -->
-  <section class="card hidden" id="quoteCard">
-    <h1>Get your quote</h1>
-    <p class="sub" id="quoteSum"></p>
+      <aside class="side" id="resPanel">
+        <div class="panel res">
+          <div class="res-head">
+            <div><span class="k">Your total load</span><b class="load" id="loadVal">0<small> W</small></b></div>
+            <button type="button" class="link hidden" id="btnReset"><i data-ic="rotate-ccw"></i> Reset</button>
+          </div>
+          <div class="chips" id="picked"></div>
+          <p class="warn hidden" id="heavy">Heavy load — a bigger battery may be needed. Our expert at the stall can suggest the right setup.</p>
+          <div id="models"></div>
+          <p class="note" id="calcNote"></p>
+          <button type="button" class="btn" id="btnQuote" disabled>Select a battery to get a quote</button>
+        </div>
+        <div class="trust">
+          <span><i data-ic="shield-check"></i> Made in India</span>
+          <span><i data-ic="battery-charging"></i> Lithium technology</span>
+          <span><i data-ic="clock"></i> Fast charging</span>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ===== Quote ===== -->
+  <section class="panel narrow hidden" id="quoteCard">
+    <button type="button" class="back" id="btnBack">← Back</button>
+    <h2>Get your quote</h2>
+    <div class="qsum" id="quoteSum"></div>
     <form id="qForm" novalidate>
-      <div class="fld"><label for="fName">Your name *</label><input id="fName" autocomplete="name" autocapitalize="words" required></div>
-      <div class="fld"><label for="fMobile">Mobile number *</label><input id="fMobile" inputmode="tel" autocomplete="tel" placeholder="98765 43210" required></div>
-      <div class="fld"><label for="fCity">City</label><input id="fCity" autocomplete="address-level2" autocapitalize="words"></div>
+      <label class="fld"><span>Your name *</span><input id="fName" autocomplete="name" autocapitalize="words" maxlength="80"></label>
+      <label class="fld"><span>Mobile number *</span><input id="fMobile" inputmode="tel" autocomplete="tel" placeholder="98765 43210" maxlength="16"></label>
+      <label class="fld"><span>City</span><input id="fCity" autocomplete="address-level2" autocapitalize="words" maxlength="60"></label>
       <input type="text" id="hp" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
       <label class="consent"><input type="checkbox" id="fConsent"><span id="consentText">I agree that Litpax Technology may contact me by phone, WhatsApp or email about its products.</span></label>
       <p class="err" id="err" role="alert"></p>
       <button type="submit" class="btn" id="btnSubmit">Get Quote</button>
-      <button type="button" class="btn line" id="btnBack">Back</button>
     </form>
   </section>
 
-  <section class="card done hidden" id="doneCard">
-    <div class="tick">✓</div>
-    <h1>Thank you!</h1>
+  <!-- ===== Done ===== -->
+  <section class="panel narrow done hidden" id="doneCard">
+    <div class="tick"><i data-ic="check"></i></div>
+    <h2>Thank you!</h2>
     <p class="sub">We have received your details. A member of the Litpax team will contact you shortly.</p>
     <div class="links" id="links"></div>
   </section>
@@ -85,7 +114,7 @@
 
 <div class="bar hidden" id="bar">
   <div><span class="k">Total load</span><b id="barLoad">0 W</b></div>
-  <button type="button" class="btn sm" id="btnSee">See backup</button>
+  <button type="button" class="btn sm" id="btnSee">See backup <i data-ic="timer"></i></button>
 </div>
 
 <script src="../config.js"></script>
