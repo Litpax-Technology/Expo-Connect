@@ -6,6 +6,27 @@ const CALC = {
   MAX_HOURS: 24,        // show "24+ hrs" above this
   WA_NUMBER: '',        // fallback only — WhatsApp number normally comes from Expo CRM Settings → COMPANY_WHATSAPP
 
+  // ---- Marketing copy shown with the results (edit freely) ----
+  PERKS_TITLE: 'Why Litpax Lithium?',
+  PERKS: [
+    { icon: 'zap',          title: 'Charges much faster', text: 'Ready again before the next power cut' },
+    { icon: 'droplets',     title: 'Zero maintenance',    text: 'No water top-ups, no acid, no fumes' },
+    { icon: 'shield-check', title: 'Smart BMS protection',text: 'Guards against overcharge & short circuit' },
+    { icon: 'feather',      title: 'Light & compact',     text: 'Far less space than a tubular battery' },
+    { icon: 'trending-up',  title: 'Lasts years longer',  text: 'Save on frequent replacements' },
+    { icon: 'factory',      title: 'Made in India',       text: 'Built in our own Haryana plant' }
+  ],
+  // Line under each battery, picked by backup hours (first match wins). The top battery uses TOP_LINE.
+  TOP_LINE: 'Most power for your home — run everything, worry about nothing',
+  TAGLINES: [
+    { min: 8, text: 'Sails through a full night\'s power cut' },
+    { min: 4, text: 'Comfortable through long evening cuts' },
+    { min: 2, text: 'Perfect for everyday short power cuts' },
+    { min: 0, text: 'Runs the essentials — pick a bigger model for more backup' }
+  ],
+  CTA_LINE: 'Get today\'s best price on WhatsApp — straight from the manufacturer',
+  OFFER_TEXT: '',       // e.g. 'Expo special: free installation for visitors who book today'. Empty = no offer banner.
+
   // Appliance list — watts are typical values, change freely. icon = icon name from ICONS in app.js
   GROUPS: ['Lights & Fans', 'TV & Work', 'Kitchen & Home', 'Heavy Load'],
   APPLIANCES: [
