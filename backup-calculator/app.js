@@ -34,7 +34,11 @@
     'house': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     'timer': '<line x1="10" x2="14" y1="2" y2="2"/> <line x1="12" x2="15" y1="14" y2="11"/> <circle cx="12" cy="14" r="8"/>',
     'gauge': '<path d="m12 14 4-4"/> <path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
-    'sparkles': '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/> <path d="M20 2v4"/> <path d="M22 4h-4"/> <circle cx="4" cy="20" r="2"/>'
+    'sparkles': '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/> <path d="M20 2v4"/> <path d="M22 4h-4"/> <circle cx="4" cy="20" r="2"/>',
+    'feather': '<path d="M14.086 18.412A2 2 0 0 1 12.67 19H5v-7.672a2 2 0 0 1 .586-1.414L11.75 3.75a6 6 0 1 1 8.49 8.49z"/> <path d="M16 8 2 22"/> <path d="M17.488 15H9"/>',
+    'trending-up': '<path d="M16 7h6v6"/> <path d="m22 7-8.5 8.5-5-5L2 17"/>',
+    'factory': '<path d="M12 16h.01"/> <path d="M16 16h.01"/> <path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/> <path d="M8 16h.01"/>',
+    'gift': '<path d="M12 7v14"/> <path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/> <path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5"/> <rect x="3" y="7" width="18" height="4" rx="1"/>'
   };
   const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ICONS.plug}</svg>`;
   document.querySelectorAll('[data-ic]').forEach(el => { el.outerHTML = ic(el.dataset.ic); });
@@ -69,6 +73,8 @@
   const approx = h => (h >= CALC.MAX_HOURS ? '' : '~') + fmtH(h);
   const kwh = m => (wh(m) / 1000).toFixed(2).replace(/\.?0+$/, '') + ' kWh';
   const ranked = w => (S.models || []).map(m => ({ ...m, h: hours(m, w) })).sort((a, b) => b.h - a.h);
+  const tagline = (m, i) => i === 0 && CALC.TOP_LINE ? CALC.TOP_LINE
+    : ((CALC.TAGLINES || []).find(t => m.h >= t.min) || {}).text || '';
 
   /* ---------- appliances ---------- */
   function drawApps() {
@@ -141,6 +147,7 @@
           <div class="hrs">${approx(m.h)}<small>backup</small></div>
         </div>
         <div class="meter"><i style="width:${Math.max(4, Math.min(100, (m.h / max) * 100))}%"></i></div>
+        ${tagline(m, i) ? `<div class="tl">${ic(i === 0 ? 'sparkles' : 'check')}${esc(tagline(m, i))}</div>` : ''}
       </label>`).join('');
   }
   $('#models').onchange = e => {
@@ -168,6 +175,10 @@
     $('#heavy').classList.toggle('hidden', w <= CALC.HEAVY_LOAD_W);
     $('#btnReset').classList.toggle('hidden', !w);
     drawPicked(); drawModels(); syncQuoteBtn(); syncBar();
+    const hasResults = w > 0 && S.models && S.models.length > 0 && !S.modelsErr;
+    $('#perks').classList.toggle('hidden', !hasResults || !(CALC.PERKS || []).length);
+    $('#offer').classList.toggle('hidden', !hasResults || !CALC.OFFER_TEXT);
+    $('#ctaLine').classList.toggle('hidden', !hasResults || !CALC.CTA_LINE);
   }
   const isVisible = el => { const r = el.getBoundingClientRect(); return r.top < innerHeight - 80 && r.bottom > 0; };
   function syncBar() {
@@ -184,6 +195,11 @@
     drawApps(); update();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  $('#perks').innerHTML = `<h3>${esc(CALC.PERKS_TITLE || 'Why Litpax Lithium?')}</h3><ul>${(CALC.PERKS || []).map(p =>
+    `<li><span class="pi">${ic(p.icon)}</span><div><b>${esc(p.title)}</b><span>${esc(p.text)}</span></div></li>`).join('')}</ul>`;
+  $('#offer').innerHTML = `${ic('gift')}<span>${esc(CALC.OFFER_TEXT || '')}</span>`;
+  $('#ctaLine').textContent = CALC.CTA_LINE || '';
 
   $('#calcNote').textContent = `Approximate backup at a constant load, using ${Math.round(CALC.DOD * 100)}% usable capacity and ${Math.round(CALC.EFFICIENCY * 100)}% inverter efficiency. Actual backup depends on your inverter, wiring and how appliances cycle on and off.`;
 
