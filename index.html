@@ -67,6 +67,7 @@
           <div class="card src-bar hidden" id="srcBar"><label>Lead Source *</label><div class="chips" id="chipSource"></div></div>
 
           <div class="mode-seg" id="capMode">
+            <button type="button" data-m="snap">Snap &amp; Go</button>
             <button type="button" data-m="quick">Quick Lead</button>
             <button type="button" data-m="scan">Scan Card</button>
           </div>
@@ -88,6 +89,29 @@
               <button type="submit" class="btn-primary" id="quickSave">Save Lead</button>
             </div>
           </form>
+
+          <div class="card hidden" id="snapCard">
+            <div class="snap-head">
+              <div><h3>Snap &amp; Go</h3><small>Photo → tap priority → next visitor. AI fills the details in the background.</small></div>
+              <span class="snap-count" id="snapCount">0 today</span>
+            </div>
+            <label class="snap-shot" id="snapShot">
+              <input type="file" accept="image/*" capture="environment" id="inSnap" hidden>
+              <div class="shot-empty"><span class="shot-ic">📷</span><b>Tap to snap the card</b><small>Front side</small></div>
+              <img alt="">
+            </label>
+            <div class="snap-after hidden" id="snapAfter">
+              <div class="snap-row">
+                <label class="btn-link snap-back"><input type="file" accept="image/*" capture="environment" id="inSnapBack" hidden><span id="snapBackLbl">+ Add back side</span></label>
+                <button type="button" class="btn-link danger" id="snapRetake">Retake</button>
+              </div>
+              <div class="snap-label">Tap priority to save</div>
+              <div class="snap-btns" id="snapBtns"></div>
+              <button type="button" class="btn-ghost block" id="snapPlain">Save without priority</button>
+            </div>
+            <label class="snap-auto"><input type="checkbox" id="snapAuto"> Open the camera for the next card automatically</label>
+            <div class="snap-q" id="snapQ"></div>
+          </div>
 
           <div class="card hidden" id="scanCard">
             <div class="shots">
