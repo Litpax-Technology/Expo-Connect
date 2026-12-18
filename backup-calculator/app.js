@@ -289,6 +289,7 @@
   }
   $('#btnQuote').onclick = openQuote;
   $('#btnBack').onclick = () => show('calc');
+  $('#fQty').oninput = e => { e.target.value = e.target.value.replace(/\D/g, ''); };
 
   $('#qForm').onsubmit = async e => {
     e.preventDefault();
@@ -297,13 +298,16 @@
     const digits = mobile.replace(/\D/g, '');
     if (!name) { err.textContent = 'Please enter your name'; return $('#fName').focus(); }
     if (digits.length < 10 || digits.length > 15) { err.textContent = 'Please enter a valid mobile number'; return $('#fMobile').focus(); }
+    const qty = parseInt($('#fQty').value.replace(/\D/g, ''), 10) || 0;
+    if (qty < 1) { err.textContent = 'Please enter how many batteries you need per month'; return $('#fQty').focus(); }
     if (!$('#fConsent').checked) { err.textContent = 'Please tick the consent box to continue'; return; }
     const s = summary(), btn = $('#btnSubmit');
     btn.disabled = true; btn.textContent = 'Submitting…';
     try {
       await api('register', {
         expoId, name, mobile, email: '', company: '', city: $('#fCity').value.trim(),
-        note: s.text, consent: true, website: $('#hp').value, source: 'Backup Calculator',
+        note: `Monthly requirement: ${qty} batteries. ` + s.text, monthlyReq: qty,
+        consent: true, website: $('#hp').value, source: 'Backup Calculator',
         customerType: REG.customerTypes.find(t => /end customer/i.test(t)) || '',
         interest: [REG.products.find(x => /inverter/i.test(x)) || 'ESS / Inverter']
       });
@@ -311,8 +315,8 @@
       const wa = String(REG.company.whatsapp || CALC.WA_NUMBER || '').replace(/\D/g, '');
       if (wa) {
         const msg = s.m
-          ? `Hi Litpax, I'm ${name}. I used your backup calculator — my load is ${s.w} W and I need ${hrsLabel(S.need)} backup. I'm interested in ${s.m.code} (approx. ${fmtH(s.m.h)} backup) with a ${invText(s.inv)} inverter. Please share the price.`
-          : `Hi Litpax, I'm ${name}. I used your backup calculator — my load is ${s.w} W and I need ${hrsLabel(S.need)} backup. Please suggest the right setup.`;
+          ? `Hi Litpax, I'm ${name}. I used your backup calculator — my load is ${s.w} W and I need ${hrsLabel(S.need)} backup. I'm interested in ${s.m.code} (approx. ${fmtH(s.m.h)} backup) with a ${invText(s.inv)} inverter. I need about ${qty} batteries per month. Please share the price.`
+          : `Hi Litpax, I'm ${name}. I used your backup calculator — my load is ${s.w} W and I need ${hrsLabel(S.need)} backup, about ${qty} batteries per month. Please suggest the right setup.`;
         L.push(`<a class="btn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${ic('message-circle')} Chat on WhatsApp</a>`);
       }
       L.push(`<button type="button" class="btn line" id="btnAgain">${ic('rotate-ccw')} Calculate again</button>`);
