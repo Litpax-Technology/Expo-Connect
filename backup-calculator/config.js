@@ -3,8 +3,26 @@ const CALC = {
   DOD: 0.90,            // usable depth of discharge (lithium)
   EFFICIENCY: 0.85,     // inverter efficiency
   HEAVY_LOAD_W: 1000,   // above this, show the "talk to an expert" note
-  MAX_HOURS: 24,        // show "24+ hrs" above this
+  MAX_HOURS: 48,        // show "48+ hrs" above this
   WA_NUMBER: '',        // fallback only — WhatsApp number normally comes from Expo CRM Settings → COMPANY_WHATSAPP
+
+  // ---- How much backup the customer needs ----
+  BACKUP_CHIPS: [2, 4, 6, 8, 10, 12],   // hours shown as quick buttons (+ a Custom button)
+  MAX_CUSTOM_HOURS: 48,
+
+  // ---- Inverter suggestion ----
+  INV_PF: 0.8,          // power factor: VA = W ÷ 0.8
+  INV_HEADROOM: 1.25,   // 25% safety margin on top
+  INV_TYPE: 'Pure Sine Wave',
+  INV_SIZES: [600, 900, 1100, 1500, 2000, 2500, 3500, 5000, 7500, 10000],   // standard VA sizes
+  INV_SYSTEMS: [        // battery voltage → inverter system voltage, and the usual smallest / biggest inverter for it
+    { upTo: 16, system: 12, minVA: 600,  maxVA: 1500 },
+    { upTo: 32, system: 24, minVA: 1100, maxVA: 3500 },
+    { upTo: 64, system: 48, minVA: 2500, maxVA: 10000 }
+  ],
+  // Own inverter models (optional). When filled, the exact model is suggested instead of the generic size.
+  // e.g. { model: 'Litpax LX-1100', system: 24, va: 1100 }
+  INVERTERS: [],
 
   // ---- Marketing copy shown with the results (edit freely) ----
   PERKS_TITLE: 'Why Litpax Lithium?',
@@ -16,14 +34,9 @@ const CALC = {
     { icon: 'trending-up',  title: 'Lasts years longer',  text: 'Save on frequent replacements' },
     { icon: 'factory',      title: 'Made in India',       text: 'Built in our own Haryana plant' }
   ],
-  // Line under each battery, picked by backup hours (first match wins). The top battery uses TOP_LINE.
-  TOP_LINE: 'Most power for your home — run everything, worry about nothing',
-  TAGLINES: [
-    { min: 8, text: 'Sails through a full night\'s power cut' },
-    { min: 4, text: 'Comfortable through long evening cuts' },
-    { min: 2, text: 'Perfect for everyday short power cuts' },
-    { min: 0, text: 'Runs the essentials — pick a bigger model for more backup' }
-  ],
+  // Line under each suggested battery. {extra} = extra backup over what the customer asked for.
+  BEST_LINE: 'Just right for your need — no paying for extra capacity',
+  MORE_LINE: '{extra} extra backup for longer power cuts',
   CTA_LINE: 'Get today\'s best price on WhatsApp — straight from the manufacturer',
   OFFER_TEXT: '',       // e.g. 'Expo special: free installation for visitors who book today'. Empty = no offer banner.
 
