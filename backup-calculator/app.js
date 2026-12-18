@@ -53,7 +53,9 @@
     direct: 0,
     models: null,      // null = loading
     modelsErr: '',
-    pick: ''
+    pick: '',          // battery code, or '__expert' when no single battery fits
+    need: 0,           // hours of backup the customer needs
+    customH: false
   };
 
   const api = (action, data) => fetch(CONFIG.API_URL, {
@@ -73,8 +75,25 @@
   const approx = h => (h >= CALC.MAX_HOURS ? '' : '~') + fmtH(h);
   const kwh = m => (wh(m) / 1000).toFixed(2).replace(/\.?0+$/, '') + ' kWh';
   const ranked = w => (S.models || []).map(m => ({ ...m, h: hours(m, w) })).sort((a, b) => b.h - a.h);
-  const tagline = (m, i) => i === 0 && CALC.TOP_LINE ? CALC.TOP_LINE
-    : ((CALC.TAGLINES || []).find(t => m.h >= t.min) || {}).text || '';
+  const needWh = (w, hrs) => w * hrs / (CALC.DOD * CALC.EFFICIENCY);
+  // batteries that give at least the needed backup, smallest first (best fit on top)
+  const fits = (w, hrs) => ranked(w).filter(m => wh(m) >= needWh(w, hrs) - 0.5).sort((a, b) => wh(a) - wh(b) || a.code.localeCompare(b.code));
+  const tagline = (m, i) => i === 0 ? (CALC.BEST_LINE || '')
+    : (CALC.MORE_LINE || '').replace('{extra}', fmtH(Math.max(0, m.h - S.need)));
+  const hrsLabel = h => (Math.round(h * 10) / 10) + ' hr' + (h === 1 ? '' : 's');
+
+  /* inverter: system voltage from the battery, size (VA) from the load */
+  function inverterFor(m, w) {
+    const systems = CALC.INV_SYSTEMS || [];
+    const sys = systems.find(s => m.v <= s.upTo) || systems[systems.length - 1] || { system: Math.round(m.v), maxVA: 1e9 };
+    const needVA = Math.ceil(w / (CALC.INV_PF || 0.8) * (CALC.INV_HEADROOM || 1.25));
+    const sizes = CALC.INV_SIZES || [];
+    const want = Math.max(needVA, sys.minVA || 0);
+    const va = sizes.find(x => x >= want) || Math.ceil(want / 500) * 500;
+    const own = (CALC.INVERTERS || []).filter(x => +x.system === sys.system && +x.va >= needVA).sort((a, b) => a.va - b.va)[0] || null;
+    return { system: sys.system, va: own ? +own.va : va, needVA, model: own ? own.model : '', over: (own ? +own.va : va) > sys.maxVA };
+  }
+  const invText = (inv) => inv.model ? `${inv.model} (${inv.system}V, ${inv.va} VA)` : `${inv.system}V system · ${inv.va} VA ${CALC.INV_TYPE || ''}`.trim();
 
   /* ---------- appliances ---------- */
   function drawApps() {
@@ -134,13 +153,22 @@
       $('#retry').onclick = loadModels; return;
     }
     if (!S.models.length) { box.innerHTML = `<div class="empty"><div class="ei">${ic('battery-charging')}</div>No battery models available right now.<br>Please talk to our team at the stall.</div>`; return; }
-    if (!w) { box.innerHTML = `<div class="empty"><div class="ei">${ic('zap')}</div>Add the appliances you want to run —<br>backup time for every battery shows up here.</div>`; return; }
-    const list = ranked(w), max = list[0].h || 1;
-    if (!list.some(m => m.code === S.pick)) S.pick = '';
+    if (!w) { box.innerHTML = `<div class="empty"><div class="ei">${ic('zap')}</div>Add the appliances you want to run —<br>the right battery for you shows up here.</div>`; return; }
+    if (!S.need) { box.innerHTML = `<div class="empty"><div class="ei">${ic('clock')}</div>Choose your backup hours above<br>and we'll suggest the right battery.</div>`; return; }
+    const list = fits(w, S.need);
+    if (!list.length) {
+      const best = ranked(w)[0];
+      box.innerHTML = `<div class="empty"><div class="ei">${ic('battery-charging')}</div>No single battery gives <b>${hrsLabel(S.need)}</b> at <b>${w} W</b>.<br>Our biggest gives ${approx(best.h)} — our expert can plan a bigger setup for you.<br><button type="button" class="link" id="btnExpert">${ic('message-circle')} Talk to our expert</button></div>`;
+      $('#btnExpert').onclick = () => { S.pick = '__expert'; openQuote(); };
+      if (S.pick !== '__expert') S.pick = '';
+      return;
+    }
+    if (!list.some(m => m.code === S.pick)) S.pick = list[0].code;     // auto-select the best fit
+    const max = list[list.length - 1].h || 1;
     box.innerHTML = list.map((m, i) => `
       <label class="mdl${i === 0 ? ' top' : ''}${S.pick === m.code ? ' on' : ''}">
         <input type="radio" name="mdl" value="${esc(m.code)}"${S.pick === m.code ? ' checked' : ''}>
-        ${i === 0 ? '<span class="tag">LONGEST BACKUP</span>' : ''}
+        ${i === 0 ? '<span class="tag">BEST FIT</span>' : ''}
         <div class="row">
           <span class="radio"></span>
           <div class="info"><div class="code">${esc(m.code)}</div><div class="spec">${m.v}V · ${m.ah}Ah · ${kwh(m)}${m.chem ? ' · ' + esc(m.chem) : ''}</div></div>
@@ -148,19 +176,47 @@
         </div>
         <div class="meter"><i style="width:${Math.max(4, Math.min(100, (m.h / max) * 100))}%"></i></div>
         ${tagline(m, i) ? `<div class="tl">${ic(i === 0 ? 'sparkles' : 'check')}${esc(tagline(m, i))}</div>` : ''}
-      </label>`).join('');
+      </label>${S.pick === m.code ? invHtml(m, w) : ''}`).join('');
   }
   $('#models').onchange = e => {
     if (e.target.name !== 'mdl') return;
     S.pick = e.target.value;
-    document.querySelectorAll('.mdl').forEach(x => x.classList.toggle('on', x.querySelector('input').checked));
-    syncQuoteBtn();
+    drawModels(); syncQuoteBtn();
   };
-  function syncQuoteBtn() {
-    const b = $('#btnQuote');
-    b.disabled = !S.pick || !load();
-    b.textContent = S.pick && load() ? `Get quote for ${S.pick}` : 'Select a battery to get a quote';
+  // inverter card, shown right under the selected battery
+  function invHtml(m, w) {
+    const inv = inverterFor(m, w);
+    return `<div class="inv"><div class="ih">${ic('zap')} Recommended inverter for <b>${esc(m.code)}</b></div>
+      <div class="im">${esc(inv.model || `${inv.system}V · ${inv.va} VA`)}</div>
+      <div class="is">${inv.model ? `${inv.system}V system · ${inv.va} VA · ` : ''}${esc(CALC.INV_TYPE || '')} · sized for your ${w} W load with ${Math.round(((CALC.INV_HEADROOM || 1.25) - 1) * 100)}% headroom</div>
+      ${inv.over ? `<div class="iw">This load needs a bigger inverter than a ${inv.system}V system usually supports. Choose a higher-voltage battery, or talk to our expert.</div>` : ''}</div>`;
   }
+  function syncQuoteBtn() {
+    const b = $('#btnQuote'), ok = S.pick && S.pick !== '__expert' && load() && S.need;
+    b.disabled = !ok;
+    b.textContent = ok ? `Get quote for ${S.pick}` : (S.need ? 'Select a battery to get a quote' : 'Choose your backup hours');
+  }
+  function drawChips() {
+    $('#hrsChips').innerHTML = (CALC.BACKUP_CHIPS || []).map(h =>
+      `<button type="button" data-h="${h}" class="${!S.customH && S.need === h ? 'on' : ''}">${h} hrs</button>`).join('') +
+      `<button type="button" data-h="custom" class="${S.customH ? 'on' : ''}">Custom</button>`;
+    $('#customH').classList.toggle('hidden', !S.customH);
+  }
+  $('#hrsChips').onclick = e => {
+    const b = e.target.closest('[data-h]'); if (!b) return;
+    if (b.dataset.h === 'custom') {
+      S.customH = true; S.need = Math.min(CALC.MAX_CUSTOM_HOURS || 48, +$('#cH').value || 0);
+      setTimeout(() => $('#cH').focus(), 30);
+    } else { S.customH = false; S.need = +b.dataset.h; }
+    if (S.pick === '__expert') S.pick = '';
+    update();
+  };
+  $('#cH').oninput = e => {
+    e.target.value = e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+    S.need = Math.min(CALC.MAX_CUSTOM_HOURS || 48, +e.target.value || 0);
+    if (S.pick === '__expert') S.pick = '';
+    update();
+  };
   function drawPicked() {
     const items = S.mode === 'direct' ? [] : S.apps.filter(a => a.qty);
     const shown = items.slice(0, 6).map(a => `<span>${esc(a.name)} × ${a.qty}</span>`);
@@ -174,8 +230,8 @@
     $('#barLoad').textContent = w + ' W';
     $('#heavy').classList.toggle('hidden', w <= CALC.HEAVY_LOAD_W);
     $('#btnReset').classList.toggle('hidden', !w);
-    drawPicked(); drawModels(); syncQuoteBtn(); syncBar();
-    const hasResults = w > 0 && S.models && S.models.length > 0 && !S.modelsErr;
+    drawChips(); drawPicked(); drawModels(); syncQuoteBtn(); syncBar();
+    const hasResults = w > 0 && S.need > 0 && S.models && S.models.length > 0 && !S.modelsErr;
     $('#perks').classList.toggle('hidden', !hasResults || !(CALC.PERKS || []).length);
     $('#offer').classList.toggle('hidden', !hasResults || !CALC.OFFER_TEXT);
     $('#ctaLine').classList.toggle('hidden', !hasResults || !CALC.CTA_LINE);
@@ -191,7 +247,7 @@
 
   $('#btnReset').onclick = () => {
     S.apps = S.apps.filter(a => !a.custom).map(a => ({ ...a, qty: 0 }));
-    S.direct = 0; $('#dW').value = ''; S.pick = '';
+    S.direct = 0; $('#dW').value = ''; S.pick = ''; S.need = 0; S.customH = false; $('#cH').value = '';
     drawApps(); update();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -205,9 +261,14 @@
 
   /* ---------- quote ---------- */
   const summary = () => {
-    const w = load(), m = ranked(w).find(x => x.code === S.pick);
+    const w = load(), m = S.pick === '__expert' ? null : ranked(w).find(x => x.code === S.pick);
     const items = S.mode === 'direct' ? 'Direct entry' : S.apps.filter(a => a.qty).map(a => `${a.name} x${a.qty}`).join(', ');
-    return { w, m, text: `Backup Calculator — Load: ${w} W (${items}). Selected: ${m.code} (${m.v}V ${m.ah}Ah), est. backup ${approx(m.h)}.` };
+    const inv = m ? inverterFor(m, w) : null;
+    // most important first — the CRM keeps only the first 500 characters of the note
+    const text = `Backup Calculator — Needs ${hrsLabel(S.need)} backup at ${w} W. ` + (m
+      ? `Selected: ${m.code} (${m.v}V ${m.ah}Ah), est. backup ${approx(m.h)}. Inverter: ${invText(inv)}.`
+      : `No single battery fits — wants expert advice.`) + ` Appliances: ${items}.`;
+    return { w, m, inv, text };
   };
   function show(view) {
     $('#calcView').classList.toggle('hidden', view !== 'calc');
@@ -215,13 +276,16 @@
     $('#doneCard').classList.toggle('hidden', view !== 'done');
     syncBar(); window.scrollTo(0, 0);
   }
-  $('#btnQuote').onclick = () => {
+  function openQuote() {
     if (!S.pick) return;
     const s = summary();
-    $('#quoteSum').innerHTML = `<div><div class="code">${esc(s.m.code)}</div><div class="spec">For a ${s.w} W load · ${kwh(s.m)}</div></div><div class="hrs">${esc(approx(s.m.h))}</div>`;
+    $('#quoteSum').innerHTML = s.m
+      ? `<div><div class="code">${esc(s.m.code)}</div><div class="spec">${s.w} W load · needs ${esc(hrsLabel(S.need))}<br>Inverter: ${esc(invText(s.inv))}</div></div><div class="hrs">${esc(approx(s.m.h))}</div>`
+      : `<div><div class="code">Expert advice</div><div class="spec">${s.w} W load · needs ${esc(hrsLabel(S.need))} backup</div></div>`;
     show('quote');
     setTimeout(() => $('#fName').focus(), 100);
-  };
+  }
+  $('#btnQuote').onclick = openQuote;
   $('#btnBack').onclick = () => show('calc');
 
   $('#qForm').onsubmit = async e => {
@@ -244,7 +308,9 @@
       const L = [];
       const wa = String(REG.company.whatsapp || CALC.WA_NUMBER || '').replace(/\D/g, '');
       if (wa) {
-        const msg = `Hi Litpax, I'm ${name}. I used your backup calculator — my load is ${s.w} W and I'm interested in ${s.m.code} (approx. ${fmtH(s.m.h)} backup). Please share the price.`;
+        const msg = s.m
+          ? `Hi Litpax, I'm ${name}. I used your backup calculator — my load is ${s.w} W and I need ${hrsLabel(S.need)} backup. I'm interested in ${s.m.code} (approx. ${fmtH(s.m.h)} backup) with a ${invText(s.inv)} inverter. Please share the price.`
+          : `Hi Litpax, I'm ${name}. I used your backup calculator — my load is ${s.w} W and I need ${hrsLabel(S.need)} backup. Please suggest the right setup.`;
         L.push(`<a class="btn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${ic('message-circle')} Chat on WhatsApp</a>`);
       }
       L.push(`<button type="button" class="btn line" id="btnAgain">${ic('rotate-ccw')} Calculate again</button>`);
