@@ -53,6 +53,7 @@
     direct: 0,
     models: null,      // null = loading
     modelsErr: '',
+    inverters: [],     // from CalcInverters tab: { battery, model, va, maxW, remarks }
     pick: '',          // battery code, or '__expert' when no single battery fits
     need: 0,           // hours of backup the customer needs
     customH: false
@@ -82,18 +83,24 @@
     : (CALC.MORE_LINE || '').replace('{extra}', fmtH(Math.max(0, m.h - S.need)));
   const hrsLabel = h => (Math.round(h * 10) / 10) + ' hr' + (h === 1 ? '' : 's');
 
-  /* inverter: system voltage from the battery, size (VA) from the load */
+  /* inverter: from the CalcInverters list when the battery has rows there, else a generic size */
   function inverterFor(m, w) {
+    const mapped = S.inverters.filter(x => x.battery === m.code.toUpperCase())
+      .map(x => ({ ...x, cap: x.maxW || Math.floor(x.va * (CALC.INV_PF || 0.8)) }))
+      .sort((a, b) => a.cap - b.cap || a.va - b.va);
+    if (mapped.length) {
+      const fit = mapped.find(x => x.cap >= w) || mapped[mapped.length - 1];
+      return { mapped: true, model: fit.model, va: fit.va, cap: fit.cap, remarks: fit.remarks, over: fit.cap < w };
+    }
     const systems = CALC.INV_SYSTEMS || [];
     const sys = systems.find(s => m.v <= s.upTo) || systems[systems.length - 1] || { system: Math.round(m.v), maxVA: 1e9 };
     const needVA = Math.ceil(w / (CALC.INV_PF || 0.8) * (CALC.INV_HEADROOM || 1.25));
     const sizes = CALC.INV_SIZES || [];
     const want = Math.max(needVA, sys.minVA || 0);
     const va = sizes.find(x => x >= want) || Math.ceil(want / 500) * 500;
-    const own = (CALC.INVERTERS || []).filter(x => +x.system === sys.system && +x.va >= needVA).sort((a, b) => a.va - b.va)[0] || null;
-    return { system: sys.system, va: own ? +own.va : va, needVA, model: own ? own.model : '', over: (own ? +own.va : va) > sys.maxVA };
+    return { mapped: false, system: sys.system, va, needVA, over: va > sys.maxVA };
   }
-  const invText = (inv) => inv.model ? `${inv.model} (${inv.system}V, ${inv.va} VA)` : `${inv.system}V system · ${inv.va} VA ${CALC.INV_TYPE || ''}`.trim();
+  const invText = inv => inv.mapped ? `${inv.model}${inv.va ? ` (${inv.va} VA)` : ''}` : `${inv.system}V system · ${inv.va} VA ${CALC.INV_TYPE || ''}`.trim();
 
   /* ---------- appliances ---------- */
   function drawApps() {
@@ -187,9 +194,13 @@
   function invHtml(m, w) {
     const inv = inverterFor(m, w);
     return `<div class="inv"><div class="ih">${ic('zap')} Recommended inverter for <b>${esc(m.code)}</b></div>
-      <div class="im">${esc(inv.model || `${inv.system}V · ${inv.va} VA`)}</div>
-      <div class="is">${inv.model ? `${inv.system}V system · ${inv.va} VA · ` : ''}${esc(CALC.INV_TYPE || '')} · sized for your ${w} W load with ${Math.round(((CALC.INV_HEADROOM || 1.25) - 1) * 100)}% headroom</div>
-      ${inv.over ? `<div class="iw">This load needs a bigger inverter than a ${inv.system}V system usually supports. Choose a higher-voltage battery, or talk to our expert.</div>` : ''}</div>`;
+      ${inv.mapped ? `
+      <div class="im">${esc(inv.model)}</div>
+      <div class="is">${inv.va ? inv.va + ' VA · ' : ''}handles up to ${inv.cap} W · your load ${w} W${inv.remarks ? '<br>' + esc(inv.remarks) : ''}</div>
+      ${inv.over ? `<div class="iw">Your load (${w} W) is more than this battery's inverter supports (up to ${inv.cap} W). Choose another battery, or talk to our expert for a bigger setup.</div>` : ''}` : `
+      <div class="im">${esc(`${inv.system}V · ${inv.va} VA`)}</div>
+      <div class="is">${esc(CALC.INV_TYPE || '')} · sized for your ${w} W load with ${Math.round(((CALC.INV_HEADROOM || 1.25) - 1) * 100)}% headroom</div>
+      ${inv.over ? `<div class="iw">This load needs a bigger inverter than a ${inv.system}V system usually supports. Choose a higher-voltage battery, or talk to our expert.</div>` : ''}`}</div>`;
   }
   function syncQuoteBtn() {
     const b = $('#btnQuote'), ok = S.pick && S.pick !== '__expert' && load() && S.need;
@@ -328,6 +339,7 @@
     S.models = null; S.modelsErr = ''; drawModels();
     api('calcModels', {}).then(r => {
       S.models = (r.models || []).filter(m => m.v > 0 && m.ah > 0);
+      S.inverters = (r.inverters || []).map(x => ({ ...x, battery: String(x.battery || '').toUpperCase(), va: +x.va || 0, maxW: +x.maxW || 0 }));
     }).catch(ex => {
       S.models = []; S.modelsErr = ex.message || String(ex);
       console.error('calcModels failed:', ex);
