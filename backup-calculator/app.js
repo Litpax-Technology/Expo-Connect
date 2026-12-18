@@ -53,7 +53,7 @@
     direct: 0,
     models: null,      // null = loading
     modelsErr: '',
-    inverters: [],     // from CalcInverters tab: { battery, model, va, maxW, remarks }
+    rules: [],         // from CalcRules tab: { minW, maxW, inverter, va, volts:[...], remarks }
     pick: '',          // battery code, or '__expert' when no single battery fits
     need: 0,           // hours of backup the customer needs
     customH: false
@@ -66,7 +66,8 @@
   /* ---------- calc ---------- */
   const load = () => S.mode === 'direct' ? S.direct : S.apps.reduce((t, a) => t + a.w * a.qty, 0);
   const wh = m => m.v * m.ah;
-  const hours = (m, w) => w > 0 ? (wh(m) * CALC.DOD * CALC.EFFICIENCY) / w : 0;
+  const USABLE = CALC.USABLE || 1;
+  const hours = (m, w) => w > 0 ? (wh(m) * USABLE) / w : 0;
   const fmtH = h => {
     if (h >= CALC.MAX_HOURS) return CALC.MAX_HOURS + '+ hrs';
     const tot = Math.round(h * 60), hh = Math.floor(tot / 60), mm = tot % 60;
@@ -76,31 +77,21 @@
   const approx = h => (h >= CALC.MAX_HOURS ? '' : '~') + fmtH(h);
   const kwh = m => (wh(m) / 1000).toFixed(2).replace(/\.?0+$/, '') + ' kWh';
   const ranked = w => (S.models || []).map(m => ({ ...m, h: hours(m, w) })).sort((a, b) => b.h - a.h);
-  const needWh = (w, hrs) => w * hrs / (CALC.DOD * CALC.EFFICIENCY);
-  // batteries that give at least the needed backup, smallest first (best fit on top)
-  const fits = (w, hrs) => ranked(w).filter(m => wh(m) >= needWh(w, hrs) - 0.5).sort((a, b) => wh(a) - wh(b) || a.code.localeCompare(b.code));
+  const needWh = (w, hrs) => w * hrs / USABLE;
+  /* load band → inverter + battery voltage (rules from the sheet, else config) */
+  const rules = () => (S.rules.length ? S.rules : (CALC.RULES || [])).slice().sort((a, b) => a.maxW - b.maxW);
+  const ruleFor = w => rules().find(r => w > r.minW && w <= r.maxW) || (w > 0 && rules()[0] && w <= rules()[0].minW ? rules()[0] : null);
+  const maxRuleW = () => rules().reduce((x, r) => Math.max(x, r.maxW), 0);
+  const tol = CALC.VOLT_TOLERANCE || 0.08;
+  const inGroup = (m, r) => (r.volts || []).some(v => Math.abs(m.v - v) <= v * tol);
+  // batteries of the band's voltage that give at least the needed backup, smallest first (best fit on top)
+  const fits = (w, hrs) => { const r = ruleFor(w); if (!r) return [];
+    return ranked(w).filter(m => inGroup(m, r) && wh(m) >= needWh(w, hrs) - 0.5).sort((a, b) => wh(a) - wh(b) || a.code.localeCompare(b.code)); };
   const tagline = (m, i) => i === 0 ? (CALC.BEST_LINE || '')
     : (CALC.MORE_LINE || '').replace('{extra}', fmtH(Math.max(0, m.h - S.need)));
   const hrsLabel = h => (Math.round(h * 10) / 10) + ' hr' + (h === 1 ? '' : 's');
-
-  /* inverter: from the CalcInverters list when the battery has rows there, else a generic size */
-  function inverterFor(m, w) {
-    const mapped = S.inverters.filter(x => x.battery === m.code.toUpperCase())
-      .map(x => ({ ...x, cap: x.maxW || Math.floor(x.va * (CALC.INV_PF || 0.8)) }))
-      .sort((a, b) => a.cap - b.cap || a.va - b.va);
-    if (mapped.length) {
-      const fit = mapped.find(x => x.cap >= w) || mapped[mapped.length - 1];
-      return { mapped: true, model: fit.model, va: fit.va, cap: fit.cap, remarks: fit.remarks, over: fit.cap < w };
-    }
-    const systems = CALC.INV_SYSTEMS || [];
-    const sys = systems.find(s => m.v <= s.upTo) || systems[systems.length - 1] || { system: Math.round(m.v), maxVA: 1e9 };
-    const needVA = Math.ceil(w / (CALC.INV_PF || 0.8) * (CALC.INV_HEADROOM || 1.25));
-    const sizes = CALC.INV_SIZES || [];
-    const want = Math.max(needVA, sys.minVA || 0);
-    const va = sizes.find(x => x >= want) || Math.ceil(want / 500) * 500;
-    return { mapped: false, system: sys.system, va, needVA, over: va > sys.maxVA };
-  }
-  const invText = inv => inv.mapped ? `${inv.model}${inv.va ? ` (${inv.va} VA)` : ''}` : `${inv.system}V system · ${inv.va} VA ${CALC.INV_TYPE || ''}`.trim();
+  const voltsLabel = r => (r.volts || []).map(v => v + 'V').join(' / ');
+  const invText = r => r ? `${r.inverter}${r.va && String(r.inverter).indexOf(String(r.va)) < 0 ? ` (${r.va} VA)` : ''}` : '';
 
   /* ---------- appliances ---------- */
   function drawApps() {
@@ -162,17 +153,22 @@
     if (!S.models.length) { box.innerHTML = `<div class="empty"><div class="ei">${ic('battery-charging')}</div>No battery models available right now.<br>Please talk to our team at the stall.</div>`; return; }
     if (!w) { box.innerHTML = `<div class="empty"><div class="ei">${ic('zap')}</div>Add the appliances you want to run —<br>the right battery for you shows up here.</div>`; return; }
     if (!S.need) { box.innerHTML = `<div class="empty"><div class="ei">${ic('clock')}</div>Choose your backup hours above<br>and we'll suggest the right battery.</div>`; return; }
-    const list = fits(w, S.need);
-    if (!list.length) {
-      const best = ranked(w)[0];
-      box.innerHTML = `<div class="empty"><div class="ei">${ic('battery-charging')}</div>No single battery gives <b>${hrsLabel(S.need)}</b> at <b>${w} W</b>.<br>Our biggest gives ${approx(best.h)} — our expert can plan a bigger setup for you.<br><button type="button" class="link" id="btnExpert">${ic('message-circle')} Talk to our expert</button></div>`;
+    const rule = ruleFor(w);
+    const expert = msg => {
+      box.innerHTML = (rule ? invHtml(rule, w) : '') + `<div class="empty"><div class="ei">${ic('battery-charging')}</div>${msg}<br><button type="button" class="link" id="btnExpert">${ic('message-circle')} Talk to our expert</button></div>`;
       $('#btnExpert').onclick = () => { S.pick = '__expert'; openQuote(); };
       if (S.pick !== '__expert') S.pick = '';
-      return;
+    };
+    if (!rule) return expert(`Your load of <b>${w} W</b> is above ${maxRuleW()} W.<br>Our expert will plan a custom setup for you.`);
+    const list = fits(w, S.need);
+    if (!list.length) {
+      const best = ranked(w).filter(m => inGroup(m, rule))[0];
+      return expert(`No ${esc(voltsLabel(rule))} battery gives <b>${hrsLabel(S.need)}</b> at <b>${w} W</b>.` +
+        (best ? `<br>The biggest one gives ${approx(best.h)} — our expert can plan a bigger setup for you.` : '<br>Our expert can plan the right setup for you.'));
     }
     if (!list.some(m => m.code === S.pick)) S.pick = list[0].code;     // auto-select the best fit
     const max = list[list.length - 1].h || 1;
-    box.innerHTML = list.map((m, i) => `
+    box.innerHTML = invHtml(rule, w) + list.map((m, i) => `
       <label class="mdl${i === 0 ? ' top' : ''}${S.pick === m.code ? ' on' : ''}">
         <input type="radio" name="mdl" value="${esc(m.code)}"${S.pick === m.code ? ' checked' : ''}>
         ${i === 0 ? '<span class="tag">BEST FIT</span>' : ''}
@@ -183,24 +179,18 @@
         </div>
         <div class="meter"><i style="width:${Math.max(4, Math.min(100, (m.h / max) * 100))}%"></i></div>
         ${tagline(m, i) ? `<div class="tl">${ic(i === 0 ? 'sparkles' : 'check')}${esc(tagline(m, i))}</div>` : ''}
-      </label>${S.pick === m.code ? invHtml(m, w) : ''}`).join('');
+      </label>`).join('');
   }
   $('#models').onchange = e => {
     if (e.target.name !== 'mdl') return;
     S.pick = e.target.value;
     drawModels(); syncQuoteBtn();
   };
-  // inverter card, shown right under the selected battery
-  function invHtml(m, w) {
-    const inv = inverterFor(m, w);
-    return `<div class="inv"><div class="ih">${ic('zap')} Recommended inverter for <b>${esc(m.code)}</b></div>
-      ${inv.mapped ? `
-      <div class="im">${esc(inv.model)}</div>
-      <div class="is">${inv.va ? inv.va + ' VA · ' : ''}handles up to ${inv.cap} W · your load ${w} W${inv.remarks ? '<br>' + esc(inv.remarks) : ''}</div>
-      ${inv.over ? `<div class="iw">Your load (${w} W) is more than this battery's inverter supports (up to ${inv.cap} W). Choose another battery, or talk to our expert for a bigger setup.</div>` : ''}` : `
-      <div class="im">${esc(`${inv.system}V · ${inv.va} VA`)}</div>
-      <div class="is">${esc(CALC.INV_TYPE || '')} · sized for your ${w} W load with ${Math.round(((CALC.INV_HEADROOM || 1.25) - 1) * 100)}% headroom</div>
-      ${inv.over ? `<div class="iw">This load needs a bigger inverter than a ${inv.system}V system usually supports. Choose a higher-voltage battery, or talk to our expert.</div>` : ''}`}</div>`;
+  // inverter card — the inverter depends on the load band, same for every battery listed
+  function invHtml(r, w) {
+    return `<div class="inv"><div class="ih">${ic('zap')} Recommended inverter for your ${w} W load</div>
+      <div class="im">${esc(r.inverter)}</div>
+      <div class="is">${r.va ? r.va + ' VA · ' : ''}works with ${esc(voltsLabel(r))} batteries${r.remarks ? '<br>' + esc(r.remarks) : ''}</div></div>`;
   }
   function syncQuoteBtn() {
     const b = $('#btnQuote'), ok = S.pick && S.pick !== '__expert' && load() && S.need;
@@ -239,7 +229,6 @@
     const w = load();
     $('#loadVal').innerHTML = `${w}<small> W</small>`;
     $('#barLoad').textContent = w + ' W';
-    $('#heavy').classList.toggle('hidden', w <= CALC.HEAVY_LOAD_W);
     $('#btnReset').classList.toggle('hidden', !w);
     drawChips(); drawPicked(); drawModels(); syncQuoteBtn(); syncBar();
     const hasResults = w > 0 && S.need > 0 && S.models && S.models.length > 0 && !S.modelsErr;
@@ -268,17 +257,19 @@
   $('#offer').innerHTML = `${ic('gift')}<span>${esc(CALC.OFFER_TEXT || '')}</span>`;
   $('#ctaLine').textContent = CALC.CTA_LINE || '';
 
-  $('#calcNote').textContent = `Approximate backup at a constant load, using ${Math.round(CALC.DOD * 100)}% usable capacity and ${Math.round(CALC.EFFICIENCY * 100)}% inverter efficiency. Actual backup depends on your inverter, wiring and how appliances cycle on and off.`;
+  $('#calcNote').textContent = USABLE >= 1
+    ? 'Backup = battery capacity ÷ load, at a constant load. Actual backup can be a little lower depending on your inverter, wiring and how appliances cycle on and off.'
+    : `Approximate backup at a constant load, using ${Math.round(USABLE * 100)}% of the battery capacity. Actual backup depends on your inverter, wiring and how appliances cycle on and off.`;
 
   /* ---------- quote ---------- */
   const summary = () => {
     const w = load(), m = S.pick === '__expert' ? null : ranked(w).find(x => x.code === S.pick);
     const items = S.mode === 'direct' ? 'Direct entry' : S.apps.filter(a => a.qty).map(a => `${a.name} x${a.qty}`).join(', ');
-    const inv = m ? inverterFor(m, w) : null;
+    const inv = ruleFor(w);
     // most important first — the CRM keeps only the first 500 characters of the note
     const text = `Backup Calculator — Needs ${hrsLabel(S.need)} backup at ${w} W. ` + (m
       ? `Selected: ${m.code} (${m.v}V ${m.ah}Ah), est. backup ${approx(m.h)}. Inverter: ${invText(inv)}.`
-      : `No single battery fits — wants expert advice.`) + ` Appliances: ${items}.`;
+      : `No battery fits${inv ? ` (suggested inverter: ${invText(inv)})` : ' — load above the standard range'} — wants expert advice.`) + ` Appliances: ${items}.`;
     return { w, m, inv, text };
   };
   function show(view) {
@@ -339,7 +330,8 @@
     S.models = null; S.modelsErr = ''; drawModels();
     api('calcModels', {}).then(r => {
       S.models = (r.models || []).filter(m => m.v > 0 && m.ah > 0);
-      S.inverters = (r.inverters || []).map(x => ({ ...x, battery: String(x.battery || '').toUpperCase(), va: +x.va || 0, maxW: +x.maxW || 0 }));
+      S.rules = (r.rules || []).map(x => ({ minW: +x.minW || 0, maxW: +x.maxW || 0, inverter: String(x.inverter || ''), va: +x.va || 0,
+        volts: [].concat(x.volts || []).map(Number).filter(v => v > 0), remarks: String(x.remarks || '') })).filter(x => x.maxW > 0 && x.inverter && x.volts.length);
     }).catch(ex => {
       S.models = []; S.modelsErr = ex.message || String(ex);
       console.error('calcModels failed:', ex);
