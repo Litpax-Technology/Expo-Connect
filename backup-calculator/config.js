@@ -1,8 +1,8 @@
 /* Backup Calculator settings. API_URL comes from the root ../config.js (same GAS as Expo CRM). */
 const CALC = {
-  DOD: 0.90,            // usable depth of discharge (lithium)
-  EFFICIENCY: 0.85,     // inverter efficiency
-  HEAVY_LOAD_W: 1000,   // above this, show the "talk to an expert" note
+  // Capacity rule (as per the sales team's notes): needed Wh = load × backup hours.
+  // For a safety margin set USABLE to e.g. 0.8 → needed Wh = load × hours ÷ 0.8.
+  USABLE: 1,
   MAX_HOURS: 48,        // show "48+ hrs" above this
   WA_NUMBER: '',        // fallback only — WhatsApp number normally comes from Expo CRM Settings → COMPANY_WHATSAPP
 
@@ -11,16 +11,15 @@ const CALC = {
   MAX_CUSTOM_HOURS: 48,
 
   // ---- Inverter suggestion ----
-  INV_PF: 0.8,          // power factor: VA = W ÷ 0.8
-  INV_HEADROOM: 1.25,   // 25% safety margin on top
-  INV_TYPE: 'Pure Sine Wave',
-  INV_SIZES: [600, 900, 1100, 1500, 2000, 2500, 3500, 5000, 7500, 10000],   // standard VA sizes
-  INV_SYSTEMS: [        // battery voltage → inverter system voltage, and the usual smallest / biggest inverter for it
-    { upTo: 16, system: 12, minVA: 600,  maxVA: 1500 },
-    { upTo: 32, system: 24, minVA: 1100, maxVA: 3500 },
-    { upTo: 64, system: 48, minVA: 2500, maxVA: 10000 }
+  // ---- Inverter + battery voltage by load (live list = Expo CRM sheet → CalcRules tab) ----
+  // Used only if the CalcRules tab is empty / not reachable. A load above the last band → "talk to our expert".
+  RULES: [
+    { minW: 0,    maxW: 900,  inverter: '1100 VA Inverter', va: 1100,  volts: [12.8] },
+    { minW: 900,  maxW: 2000, inverter: '2400 VA Inverter', va: 2400,  volts: [25.6] },
+    { minW: 2000, maxW: 4500, inverter: '5 kVA Inverter',   va: 5000,  volts: [51.2] },
+    { minW: 4500, maxW: 9000, inverter: '10 kVA Inverter',  va: 10000, volts: [51.2, 96, 120] }
   ],
-  // Exact inverter per battery comes from the Expo CRM sheet → CalcInverters tab.
+  VOLT_TOLERANCE: 0.08,   // 12V and 12.8V count as the same group (8% either way)
   // The generic size above is used only for batteries that have no row there.
 
   // ---- Marketing copy shown with the results (edit freely) ----
