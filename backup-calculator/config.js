@@ -20,9 +20,8 @@ const CALC = {
     { upTo: 32, system: 24, minVA: 1100, maxVA: 3500 },
     { upTo: 64, system: 48, minVA: 2500, maxVA: 10000 }
   ],
-  // Own inverter models (optional). When filled, the exact model is suggested instead of the generic size.
-  // e.g. { model: 'Litpax LX-1100', system: 24, va: 1100 }
-  INVERTERS: [],
+  // Exact inverter per battery comes from the Expo CRM sheet → CalcInverters tab.
+  // The generic size above is used only for batteries that have no row there.
 
   // ---- Marketing copy shown with the results (edit freely) ----
   PERKS_TITLE: 'Why Litpax Lithium?',
