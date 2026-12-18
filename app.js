@@ -552,9 +552,61 @@ const Alerts = {
   }
 };
 
-/* ---------- ADD LEAD (Quick + Scan) ---------- */
+/* ---------- SNAP & GO QUEUE (uploads card photos in the background) ---------- */
+const SnapQ = {
+  busy: false,
+  all() { return LS.get('snapq', []); },
+  recent() { return LS.get('snapRecent', []); },
+  add(p) {
+    const a = this.all(); a.push(p);
+    if (!LS.set('snapq', a)) { UI.toast('Phone storage full — wait for uploads to finish, then snap again', 'error', 6000); return false; }
+    this.render(); return true;
+  },
+  remove(ref) { LS.set('snapq', this.all().filter(x => x.clientRef !== ref)); },
+  pushRecent(x) { const r = [x].concat(this.recent().filter(y => y.clientRef !== x.clientRef)).slice(0, 8); LS.set('snapRecent', r); },
+  async flush() {
+    if (this.busy || !navigator.onLine || !State.token) return;
+    const items = this.all().filter(x => !x._error);
+    if (!items.length) return;
+    this.busy = true; this.render();
+    let netDown = false;
+    try {
+      for (const p of items) {
+        this.render(p.clientRef);
+        try {
+          const r = await API.call('snapLead', p, { timeout: 120000 });
+          const cur = (LS.get('snapq', []).find(x => x.clientRef === p.clientRef) || p);
+          this.remove(p.clientRef);
+          this.pushRecent({ clientRef: p.clientRef, thumb: cur.thumb || p.thumb, leadId: r.leadId, name: r.name || '', mobile: r.mobile || '', scan: r.scan || '', at: Date.now() });
+        } catch (e) {
+          if (isNetErr(e)) { netDown = true; break; }
+          const all = this.all(), it = all.find(x => x.clientRef === p.clientRef);
+          if (it) { it._error = e.message; LS.set('snapq', all); }
+        }
+        this.render();
+      }
+    } finally {
+      this.busy = false; this.render();
+      if (!netDown && this.all().some(x => !x._error)) setTimeout(() => this.flush(), 300);   // cards snapped while uploading
+    }
+  },
+  render(uploading) {
+    const box = $('#snapQ'); if (!box) return;
+    const q = this.all(), rec = this.recent();
+    const st = s => /done/i.test(s) ? '<span class="sq-st ok">Saved ✓</span>' : /check/i.test(s) ? '<span class="sq-st warn">Desk will check</span>' : '<span class="sq-st run">AI reading…</span>';
+    const qi = q.map(p => `<div class="sq-item"><img src="${esc(p.thumb || '')}" alt=""><div class="sq-t"><b>Card ${new Date(p.capturedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</b><small>${p._error ? esc(p._error) : (p.clientRef === uploading ? 'Uploading + reading…' : navigator.onLine ? 'Waiting to upload' : 'Offline — saved on phone')}</small></div>${p._error ? `<button class="btn-link" data-retry="${esc(p.clientRef)}">Retry</button>` : `<span class="sq-st${p.clientRef === uploading ? ' run' : ''}">${p.clientRef === uploading ? 'Uploading' : 'Queued'}</span>`}</div>`).join('');
+    const ri = rec.slice(0, 5).map(x => `<div class="sq-item"><img src="${esc(x.thumb || '')}" alt=""><div class="sq-t"><b>${esc(x.name || 'Card')}</b><small>${esc(x.leadId)}${x.mobile ? ' · +' + esc(x.mobile) : ''}</small></div>${st(x.scan)}</div>`).join('');
+    box.innerHTML = (q.length ? `<div class="sq-head"><span>${q.length} card(s) not uploaded yet</span></div>` + qi : '') + (rec.length ? `<div class="sq-head"><span>Recent</span></div>` + ri : '');
+    box.onclick = e => { const b = e.target.closest('[data-retry]'); if (!b) return; LS.set('snapq', this.all().map(x => { if (x.clientRef === b.dataset.retry) delete x._error; return x; })); this.flush(); };
+  }
+};
+function thumbOf(dataUrl) {
+  return new Promise(res => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = 88; c.height = Math.round(88 * i.height / i.width); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .6)); }; i.onerror = () => res(''); i.src = dataUrl; });
+}
+
+/* ---------- ADD LEAD (Snap & Go + Quick + Scan) ---------- */
 const Capture = {
-  imgs: { front: null, back: null }, bound: false, scanId: 0,
+  imgs: { front: null, back: null }, snap: { front: null, back: null }, bound: false, scanId: 0,
   sel: { qType: '', qInterest: [], qTemp: '', leadType: '', interest: [], temp: '', source: '' },
   init() {
     const expos = State.boot.expos || [];
@@ -572,9 +624,19 @@ const Capture = {
     this.chips('#chipTemp', opts('Temperature'), 'temp', false);
     this.paintChips();
     this.syncSource();
-    this.setMode(LS.get('capMode', 'quick'));
+    const temps = opts('Temperature').length ? opts('Temperature') : ['Hot', 'Warm', 'Cold'];
+    $('#snapBtns').innerHTML = temps.map(t => `<button type="button" data-t="${esc(t)}" data-p="${esc(String(t).toLowerCase())}">${/hot/i.test(t) ? '🔥 ' : ''}${esc(t)}</button>`).join('');
+    $('#snapAuto').checked = LS.get('snapAuto', true);
+    this.snapCount(); SnapQ.render();
+    this.setMode(LS.get('capMode', 'snap'));
     if (this.bound) return;
     this.bound = true;
+    $('#inSnap').onchange = e => this.snapPick(e, 'front');
+    $('#inSnapBack').onchange = e => this.snapPick(e, 'back');
+    $('#snapRetake').onclick = () => { this.snapReset(); $('#inSnap').click(); };
+    $('#snapBtns').onclick = e => { const b = e.target.closest('[data-t]'); if (b) this.snapSave(b.dataset.t); };
+    $('#snapPlain').onclick = () => this.snapSave('');
+    $('#snapAuto').onchange = e => LS.set('snapAuto', e.target.checked);
     $('#capMode').onclick = e => { const b = e.target.closest('[data-m]'); if (b) this.setMode(b.dataset.m); };
     $('#quickForm').onsubmit = e => { e.preventDefault(); this.save(false, this.quickPayload()); };
     $('#quickReset').onclick = () => this.resetQuick();
@@ -679,12 +741,55 @@ const Capture = {
     if (window.innerWidth > 820) $('#quickForm').elements.Name.focus();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   },
+  /* ---- Snap & Go ---- */
+  async snapPick(e, side) {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      this.snap[side] = await compressImage(f);
+      if (side === 'front') {
+        const box = $('#snapShot'); box.querySelector('img').src = this.snap.front; box.classList.add('has');
+        $('#snapAfter').classList.remove('hidden');
+      } else { $('#snapBackLbl').textContent = '✓ Back side added'; $('#snapBackLbl').parentElement.classList.add('ok'); }
+    } catch (err) { UI.toast(err.message, 'error'); }
+  },
+  snapReset() {
+    this.snap = { front: null, back: null };
+    const box = $('#snapShot'); box.querySelector('img').removeAttribute('src'); box.classList.remove('has');
+    $('#snapAfter').classList.add('hidden');
+    $('#snapBackLbl').textContent = '+ Add back side'; $('#snapBackLbl').parentElement.classList.remove('ok');
+  },
+  snapCount(add) {
+    const today = ymd(new Date()); let c = LS.get('snapCount', { d: today, n: 0 });
+    if (c.d !== today) c = { d: today, n: 0 };
+    if (add) { c.n++; LS.set('snapCount', c); }
+    $('#snapCount').textContent = c.n + ' today';
+  },
+  snapSave(temp) {     // kept synchronous so the same tap can open the camera for the next card
+    if (!this.snap.front) return;
+    const expoId = $('#capExpo').value;
+    if (!expoId && !this.sel.source) return UI.toast('Select the lead source (or choose an expo)', 'error');
+    const p = Object.assign(this.base(), { source: expoId ? 'Visiting Card' : this.sel.source, front: this.snap.front, back: this.snap.back, temperature: temp, thumb: '' });
+    if (!SnapQ.add(p)) return;
+    this.snapCount(true);
+    this.snapReset();
+    if (navigator.vibrate) navigator.vibrate(40);
+    UI.toast('Card saved ✓ — next visitor', 'success', 1500);
+    if ($('#snapAuto').checked) $('#inSnap').click();
+    thumbOf(p.front).then(t => {
+      const a = SnapQ.all(), it = a.find(x => x.clientRef === p.clientRef);
+      if (it) { it.thumb = t; LS.set('snapq', a); }
+      p.thumb = t; SnapQ.render(); SnapQ.flush();
+    });
+  },
   setMode(m) {
-    m = m === 'scan' ? 'scan' : 'quick';
+    m = ['snap', 'scan', 'quick'].includes(m) ? m : 'snap';
     LS.set('capMode', m);
     $$('#capMode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     $('#quickForm').classList.toggle('hidden', m !== 'quick');
     $('#scanCard').classList.toggle('hidden', m !== 'scan');
+    $('#snapCard').classList.toggle('hidden', m !== 'snap');
     if (m === 'quick') $('#capForm').classList.add('hidden');
   },
   base() {
@@ -2164,24 +2269,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#modal').classList.add('hidden'); Notif.close(); } });
   $('#queueBadge').onclick = () => Queue.showList();
   window.addEventListener('hashchange', () => App.route());
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { Notif.ping(); Queue.flush(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { Notif.ping(); Queue.flush(); SnapQ.flush(); } });
 
   const net = () => {
     $('#netDot').classList.toggle('off', !navigator.onLine);
     $('#netDot').title = navigator.onLine ? 'Online' : 'Offline — leads are saved on this phone';
-    if (navigator.onLine) Queue.flush();
+    if (navigator.onLine) { Queue.flush(); SnapQ.flush(); }
+    SnapQ.render();
   };
   window.addEventListener('online', net);
   window.addEventListener('offline', net);
   net();
-  setInterval(() => Queue.flush(), 20000);
+  setInterval(() => { Queue.flush(); SnapQ.flush(); }, 20000);
   Queue.badge();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
   const s = LS.get('session');
   if (s && s.token) {
     State.token = s.token; State.user = s.user;
-    try { await App.start(); Queue.flush(); }
+    try { await App.start(); Queue.flush(); SnapQ.flush(); }
     catch (e) { Auth.logout(isNetErr(e) ? '' : e.message); }
   }
 });
