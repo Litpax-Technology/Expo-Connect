@@ -924,6 +924,9 @@ function deskUrl(phone, text) {
 const Sender = {
   timer: null, tick: null, gen: 0, ver: '', known: new Set(), first: true, opened: {},
   data: { pending: [], recent: [], stats: {} }, bound: false,
+  byUser: '',                                   // Admin/Manager filter: '' = all users
+  isMgr() { return ['Admin', 'Manager'].includes((State.user || {}).role); },
+  byName(l) { return String(l.capturedBy || '').trim() || 'Unknown'; },
   lang() { return LS.get('lang', State.boot.settings.DEFAULT_LANGUAGE || 'English'); },
   init() {
     if (this.bound) return;
@@ -933,6 +936,7 @@ const Sender = {
     $('#sndLang').onclick = e => { const b = e.target.closest('button'); if (!b) return; LS.set('lang', b.dataset.l); this.paintLang(); this.render(); };
     $('#btnAlerts').onclick = () => { Alerts.enable(); $('#alertBanner').classList.add('hidden'); };
     $('#sndList').onclick = e => this.onAction(e);
+    $('#sndUsers').onclick = e => { const b = e.target.closest('[data-u]'); if (!b) return; this.byUser = b.dataset.u; this.render(); };
     document.addEventListener('visibilitychange', () => { if (!document.hidden && State.view === 'desk') this.poll(); });
   },
   filters() {
@@ -981,18 +985,32 @@ const Sender = {
     $('#stSent').textContent = stats.sent || 0;
     $('#stAvg').textContent = stats.avgSec ? fmtDur(stats.avgSec) : '–';
     document.title = pending.length ? `(${pending.length}) WhatsApp Desk · Expo CRM` : 'WhatsApp Desk · Litpax Expo CRM';
-    $('#sndList').innerHTML = pending.length
-      ? pending.map(l => this.cardHtml(l)).join('')
-      : emptyState('All caught up', 'New visitors will appear here automatically.');
-    $('#sndRecent').innerHTML = `<thead><tr><th>Visitor</th><th>Mobile</th><th>Expo</th><th>Status</th><th>Sent By</th><th>Response</th><th>Link Opened</th></tr></thead><tbody>${
+    const mgr = this.isMgr();
+    // Admin / Manager: filter + group the pending leads by the user who captured them
+    const counts = {};
+    pending.forEach(l => { const n = this.byName(l); counts[n] = (counts[n] || 0) + 1; });
+    const names = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+    if (this.byUser && !counts[this.byUser]) this.byUser = '';
+    $('#sndUsers').classList.toggle('hidden', !mgr || !pending.length);
+    if (mgr) $('#sndUsers').innerHTML = `<button data-u="" class="${this.byUser ? '' : 'on'}">All users<b>${pending.length}</b></button>` +
+      names.map(n => `<button data-u="${esc(n)}" class="${this.byUser === n ? 'on' : ''}">${esc(n)}<b>${counts[n]}</b></button>`).join('');
+    const shown = mgr && this.byUser ? pending.filter(l => this.byName(l) === this.byUser) : pending;
+    let html = '';
+    if (!shown.length) html = emptyState('All caught up', 'New visitors will appear here automatically.');
+    else if (mgr && !this.byUser && names.length > 1)
+      html = names.map(n => `<div class="by-group">${esc(n)} <span>${counts[n]} pending</span></div>` +
+        pending.filter(l => this.byName(l) === n).map(l => this.cardHtml(l)).join('')).join('');
+    else html = shown.map(l => this.cardHtml(l)).join('');
+    $('#sndList').innerHTML = html;
+    $('#sndRecent').innerHTML = `<thead><tr><th>Visitor</th><th>Mobile</th><th>Expo</th>${mgr ? '<th>Captured By</th>' : ''}<th>Status</th><th>Sent By</th><th>Response</th><th>Link Opened</th></tr></thead><tbody>${
       recent.length ? recent.map(r => `<tr>
         <td><b>${esc(r.name)}</b><br><small>${esc(r.company)}</small></td>
-        <td>${esc(fmtPhone(r.mobile))}</td><td>${esc(r.expo || r.source)}</td>
+        <td>${esc(fmtPhone(r.mobile))}</td><td>${esc(r.expo || r.source)}</td>${mgr ? `<td><b>${esc(this.byName(r))}</b></td>` : ''}
         <td><span class="pill ${r.status === 'Sent' ? 'ok' : 'bad'}">${esc(r.status)}</span></td>
         <td>${esc(r.sentBy)}</td>
         <td>${r.responseSec !== '' && r.responseSec != null ? fmtDur(r.responseSec) : '–'}</td>
         <td>${r.openedAt ? '👁 ' + esc(r.openedAt) : '–'}</td></tr>`).join('')
-      : '<tr><td colspan="7" class="muted center">No messages sent yet</td></tr>'}</tbody>`;
+      : `<tr><td colspan="${mgr ? 8 : 7}" class="muted center">No messages sent yet</td></tr>`}</tbody>`;
     this.updateTimers();
   },
   cardHtml(l) {
@@ -1000,7 +1018,7 @@ const Sender = {
     const sub = esc([l.designation, l.company].filter(Boolean).join(' · '));
     return `<article class="lead ${opened ? 'opened' : ''}" data-id="${esc(l.id)}">
       <div class="lead-main">
-        <div class="lead-top"><h3>${l.name ? esc(l.name) : '<span class="muted">Visitor (no name)</span>'}</h3><span class="timer" data-ts="${Number(l.ts)}"></span></div>
+        <div class="lead-top"><h3>${l.name ? esc(l.name) : '<span class="muted">Visitor (no name)</span>'}</h3>${this.isMgr() ? `<span class="by-badge">👤 ${esc(this.byName(l))}</span>` : ''}<span class="timer" data-ts="${Number(l.ts)}"></span></div>
         <p class="lead-sub">${sub || '<span class="muted">No company</span>'}</p>
         <div class="lead-meta"><span class="phone">${esc(fmtPhone(l.mobile))}</span>${l.city ? `<span>${esc(l.city)}</span>` : ''}<span>${esc(l.expo || l.source)}</span><span>by ${esc(l.capturedBy)}</span></div>
         <div class="lead-tags">${l.leadType ? `<span class="pill">${esc(l.leadType)}</span>` : ''}${prioPill(l.temperature)}${l.interest ? `<span class="pill soft">${esc(l.interest)}</span>` : ''}</div>
