@@ -338,7 +338,7 @@ const App = {
     ['deals', 'Quotes & Orders', 'deals', ['Admin', 'Manager', 'Sales']],
     ['expos', 'Expos', 'expos', ['Admin', 'Manager']],
     ['reports', 'Reports', 'reports', ['Admin', 'Manager']],
-    ['desk', 'WhatsApp Desk', 'desk', ['Admin', 'Manager', 'Desk']],
+    ['desk', 'WhatsApp Desk', 'desk', ['Admin', 'Manager', 'Desk', 'Sales', 'Collector']],
     ['admin', 'Administration', 'admin', ['Admin']]
   ],
   TITLES: { home: 'Dashboard', add: 'Add Lead', leads: 'Leads', lead: 'Lead', followups: 'Follow-ups', deals: 'Quotes & Orders', expos: 'Expos', reports: 'Reports', desk: 'WhatsApp Desk', admin: 'Administration' },
@@ -991,8 +991,10 @@ const Sender = {
     pending.forEach(l => { const n = this.byName(l); counts[n] = (counts[n] || 0) + 1; });
     const names = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
     if (this.byUser && !counts[this.byUser]) this.byUser = '';
-    $('#sndUsers').classList.toggle('hidden', !mgr || !pending.length);
-    if (mgr) $('#sndUsers').innerHTML = `<button data-u="" class="${this.byUser ? '' : 'on'}">All users<b>${pending.length}</b></button>` +
+    const own = ['Sales', 'Collector'].includes((State.user || {}).role);   // these users only get their own leads from the server
+    $('#sndUsers').classList.toggle('hidden', !(mgr && pending.length) && !own);
+    if (own) $('#sndUsers').innerHTML = '<span class="by-own">👤 Showing only your leads — captured by you or assigned to you</span>';
+    else if (mgr) $('#sndUsers').innerHTML = `<button data-u="" class="${this.byUser ? '' : 'on'}">All users<b>${pending.length}</b></button>` +
       names.map(n => `<button data-u="${esc(n)}" class="${this.byUser === n ? 'on' : ''}">${esc(n)}<b>${counts[n]}</b></button>`).join('');
     const shown = mgr && this.byUser ? pending.filter(l => this.byName(l) === this.byUser) : pending;
     let html = '';
